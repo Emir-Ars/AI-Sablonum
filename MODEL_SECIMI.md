@@ -16,15 +16,15 @@
 
 Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komuta** ve `docs/aktif-asama/PLAN.md` tablosundaki **`İnceleme`** sütununa (`Yok` / `Hafif` / `Zorunlu`) bak.
 
-| Ne yapıyorsun / Ekranda ne görüyorsun? | Hangi modeli aç? |
-|---|---|
-| **`"Yol haritası oluştur"`** *(genel araştırma belgelerinden)* | **Gemini 4 Neon (`High`)** *(kaynaklar çok çelişkiliyse `Carbon`)* |
-| **`"Aşama N'yi planla"`** *(yeni aşama başlangıcı)* | **Claude Fable 5.2 (`High`)** *(riskleri ve `Zorunlu` etiketlerini o koyar)* |
-| **`"1.1'i planla"`** *(bir işi `1.1.1`, `1.1.2` diye bölerken)* | **Claude Opus 5.5 (`Xhigh`)** *(küçük/rutin işse `Gemini 4 Neon High`)* |
-| **`"1.1.1'i uygula"`** → `İnceleme` sütununda **`Yok`** veya **`Hafif`** yazıyor | **Gemini 4 Neon (`High`)** *(Claude ortamında 2. seçenek: `Sonnet 5.5 Xhigh`)* |
-| **`"1.1.1'i uygula"`** → `İnceleme` sütununda **`Zorunlu`** yazıyor | **Claude Opus 5.5 (`Xhigh` / `Max`)** veya **GPT-6.2 Astra (`High`)** |
-| Ajan durup **"2 denemede çözemedim"** dedi | **Claude Opus 5.5 (`Max`)** *(uzun algoritma hatasıysa `GPT-6.2 Astra Max`)* |
-| **`"Aşamayı kapat"`** | **Gemini 4 Neon (`High`)** |
+| Ne yapıyorsun / Ekranda ne görüyorsun? | 1. Öncelik *(En Yüksek Kalite)* | 2. Öncelik | 3. Öncelik |
+|---|---|---|---|
+| **`"Yol haritası oluştur"`** *(genel araştırma belgelerinden)* | **Gemini 4 Neon** (`High`) | **Gemini 4 Carbon** (`Med`/`High`) *(çok çelişkili / sıfır uydurma)* | **Claude Opus 5.5** (`Xhigh`) *(Gemini yoksa)* |
+| **`"Aşama N'yi planla"`** *(yeni aşama başlangıcı)* | **Claude Fable 5.2** (`High`) | **Claude Opus 5.5** (`Xhigh`) *(en yakın mimari ikiz)* | **GPT-6.2 Astra** (`High`/`Max`) *(uzun mühendislik / Claude yoksa)* |
+| **`"1.1'i planla"`** *(bir işi `1.1.1`, `1.1.2` diye bölerken)* | **Claude Opus 5.5** (`Xhigh`) | **Gemini 4 Neon** (`High`) *(düşük halüsinasyon / günlük)* | **GPT-6.2 Astra** (`High`) *(katı şablon uyumu)* |
+| **`"1.1.1'i uygula"`** → `İnceleme`: **`Yok`** veya **`Hafif`** | **Gemini 4 Neon** (`High`) | **Claude Opus 5.5** (`Xhigh`) *(hızlı/ucuz Claude: `Sonnet 5.5 Xhigh`)* | **GPT-6.2 Astra** (`High`) *(rutin test/lint: `GPT-6.2 Sol Max`)* |
+| **`"1.1.1'i uygula"`** → `İnceleme`: **`Zorunlu`** | **Claude Opus 5.5** (`Xhigh`/`Max`) *(güvenlik/veri)* | **GPT-6.2 Astra** (`High`/`Max`) *(hesap/ML/algoritma)* | **Gemini 4 Neon** (`High`) *(güvenlik/CWE; ikisi de yoksa)* |
+| Ajan durup **"2 denemede çözemedim"** dedi | **Claude Opus 5.5** (`Max`) *(en ağır repo/mimari kilitlenmede `Fable 5.2 High`)* | **GPT-6.2 Astra** (`Max`) *(uzun algoritma hatası)* | **Gemini 4 Neon** (`High`) *(çoklu bug tarama)* |
+| **`"Aşamayı kapat"`** | **Gemini 4 Neon** (`High`) | **Claude Opus 5.5** (`Xhigh`) / **Fable 5.2** (`High`) *(büyük arşivde `Gemini 4 Carbon High`)* | **GPT-6.2 Astra** (`High`) *(terminal çıktısı teyitli)* |
 
 > *İsteğe bağlı ikinci göz:* `Zorunlu` bir adımı bitirdikten sonra kodu farklı bir model ailesiyle (`GPT-6.2 Astra High`, `Hafif` işlerde `GPT-6.2 Sol High` — `$0,69`) çapraz inceletebilirsin.
 
@@ -80,14 +80,14 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 
 ### Hızlı Bakış Özeti
 
-| AI-Sablonum Aşaması | 1. Seçim (Ana) | 2. Seçim (Alternatif / Eş-Tercih) | 3. Seçim (Yedek / Özel Durum) | Kritik Belirleyici Ölçütler |
+| AI-Sablonum Aşaması | 1. Seçim *(En Yüksek Kalite)* | 2. Seçim | 3. Seçim | Kritik Belirleyici Ölçütler |
 |---|---|---|---|---|
 | **1. Makro Araştırma & Yol Haritası** | **Gemini 4 Neon** *(High / Xhigh)* | **Gemini 4 Carbon** *(Med / High — en yüksek doğruluk)* | **Claude Opus 5.5** *(Xhigh)* | `GraphWalks`, `IPI %0`, düşük halüsinasyon, `BrowseComp` |
-| **2. Aşama Araştırması & Mezo Tasarım** | **Claude Fable 5.2** *(High)* | **GPT-6.2 Astra** *(High / Max — uzun mühendislik)* | **Claude Opus 5.5** *(Xhigh — risk sezme)* | `sudo L7`, `Pushback`, `OWE-Bench`, `FC 2.0`, `IFBench` |
-| **3. Alt Adım (Mikro) Planlama** | **Claude Opus 5.5** *(Xhigh / Max)* | **Gemini 4 Neon** *(High — günlük/ekonomik)* | **GPT-6.2 Astra** *(High — katı kural uyumu)* | `AA-LCR`, `FC 2.0`, `IFBench / BenchLM IF`, halüsinasyon, `Pushback` |
-| **4. Uygulama, Test & Hata Ayıklama** | **Gemini 4 Neon** *(High — netleşmiş atomik adımlar + Hafif inceleme)* | **Claude Sonnet 5.5** *(Xhigh — risk/yargı gereken kod; Zorunlu inceleme hariç)* | **Claude Opus 5.5** *(Xhigh / Max — Zorunlu katman / zorlu bug)* · **GPT-6.2 Astra** *(High)* · **GPT-6.2 Sol** *(Max — sıralı test/lint)* | `FC 2.0`, `Coding Index`, `T-Bench 4.1`, `BenchLM IF`, `sudo L7`, `MacroscopeBench` |
+| **2. Aşama Araştırması & Mezo Tasarım** | **Claude Fable 5.2** *(High)* | **Claude Opus 5.5** *(Xhigh — mimari/risk ikizi)* | **GPT-6.2 Astra** *(High / Max — uzun mühendislik)* | `sudo L7`, `Pushback`, `FC 2.0`, `OWE-Bench`, `IFBench` |
+| **3. Alt Adım (Mikro) Planlama** | **Claude Opus 5.5** *(Xhigh / Max)* | **Gemini 4 Neon** *(High — düşük halüsinasyon / günlük)* | **GPT-6.2 Astra** *(High — katı kural uyumu)* | `AA-LCR`, `FC 2.0`, `IFBench / BenchLM IF`, halüsinasyon, `Pushback` |
+| **4. Uygulama, Test & Hata Ayıklama** | **Gemini 4 Neon** *(High — netleşmiş atomik adımlar + Hafif inceleme)* | **Claude Opus 5.5** *(Xhigh / Max — Zorunlu katman & zorlu bug; hızlı Claude: `Sonnet 5.5 Xhigh`)* | **GPT-6.2 Astra** *(High / Max — hesap/ML)* · **Claude Fable 5.2** *(High — en ağır kilitlenme)* · **GPT-6.2 Sol** *(Max — sıralı test/lint)* | `FC 2.0`, `Coding Index`, `T-Bench 4.1`, `BenchLM IF`, `sudo L7`, `MacroscopeBench` |
 | **4b / 5. Bağımsız İnceleme (`INCELEME.md`)** | *Tek oturumda (alt ajan):* **Claude Opus 5.5** / **GPT-6.2 Astra** *(Zorunlu)* · **Gemini 4 Neon** *(Hafif)* | *Ayrı oturum / çapraz aile:* **GPT-6.2 Astra** *(High — Zorunlu)* · **GPT-6.2 Sol** *(High — Hafif, `$0,69`)* | **Gemini 4 Neon / Carbon** *(High — güvenlik/CWE)* | `MacroscopeBench` (Recall & Precision), `Pushback`, `CWE v2` |
-| **6. Aşama Kapanışı & Arşivleme (`ARSIVLEME.md`)** | **Gemini 4 Neon** *(High)* | **GPT-6.2 Astra** *(High)* | **Gemini 4 Carbon** *(Med / High)* | `IFBench / BenchLM IF`, düşük halüsinasyon, `GraphWalks` |
+| **6. Aşama Kapanışı & Arşivleme (`ARSIVLEME.md`)** | **Gemini 4 Neon** *(High)* | **Claude Opus 5.5** *(Xhigh)* / **Fable 5.2** *(High)* *(büyük arşivde `Gemini 4 Carbon High`)* | **GPT-6.2 Astra** *(High — kabuk çıktısı teyitli)* | `GraphWalks`, `AA-LCR`, `BenchLM IF / IFBench`, düşük halüsinasyon, `sudo L7` |
 
 ---
 
@@ -104,10 +104,10 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 * **Görev:** Aktif aşamanın araştırma belgelerini mevcut kod, `PROJE.md` ve `KARARLAR.md` karşısında eleştirel sınamak, mimari seçenekleri ve riskleri çıkarıp üst alt adımları (`1.1–1.6`) ve `TASARIM.md` omurgasını kurmak.
 * **1. Seçim: Claude Fable 5.2 (`High`)**
   * **Neden:** Kıdemli yargı/risk sezme (`sudo L7 %52,2`, #1), merge kalitesi (`FC 2.0 %50,2`, #1), repo başarısı (`SWE Pro %93,0`, #1), kural sadakati (`BenchLM IF 88`, #1) ve eleştirel itiraz (`Pushback 1/90`) birleşiminde açık liderdir. *Not: `Max` yerine `High` kullanmak görev maliyetini `$26,54` yerine `$9,08` seviyesinde tutar. Güvenilmeyen ham dış metinleri önce Gemini 4 Neon/Carbon ile taramak Fable fallback riskini kapatır.*
-* **2. Seçim (Uzun Ufuklu Mühendislik & Fiyat/Performans): GPT-6.2 Astra (`High` / `Max`)**
-  * **Neden:** Uzun ufuklu mühendislik (`OWE-Bench %67,2`, #1), kural uyumu (`IFBench %92,6–97,0`, #1) ve itiraz direnci (`Pushback 2/90`) zirvededir; maliyeti yalnızca `$2,07–$4,00`. *(Not: Güncel `sudo L7 %38,3` skoru Fable `%52,2` ve Opus `%46,1`'in gerisindedir — bu yüzden karmaşık mühendislik kurgusunda çok güçlüdür ama üretim riski sezmede Fable/Opus kadar keskin değildir; 272K bağlam eşiği de gözetilmelidir.)*
-* **3. Seçim (Güçlü Mimari Risk Sezme Alternatifi): Claude Opus 5.5 (`Xhigh`)**
-  * **Neden:** `sudo L7 %46,1` (Astra'dan +7,8 puan yüksek), `AA-LCR %84,7` (#1), `Pushback 0–1/90` (#1) ve `IPI %0,96` (`$6,05`). Mimari risk sezmenin ağır bastığı ve Fable bütçesini korumak istediğin aşamalarda Astra'nın da önüne geçebilir.
+* **2. Seçim (Saf Kalitede En Yakın Mimari İkiz): Claude Opus 5.5 (`Xhigh`)**
+  * **Neden:** `sudo L7 %46,1` (Astra'dan +7,8 puan yüksek), `FC 2.0 %47,3`, `SWE Pro %89,9`, `AA-LCR %84,7` (#1), `Pushback 0–1/90` (#1) ve `IPI %0,96` (`$6,05`). Engel/hata gizleme riski taşımaz; Fable kotası yoksa genel mimari tasarım ve risk analizinde en kaliteli 2. tercihtir.
+* **3. Seçim (Uzun Ufuklu Mühendislik / Claude Yoksa): GPT-6.2 Astra (`High` / `Max`)**
+  * **Neden:** Uzun ufuklu mühendislik (`OWE-Bench %67,2`, #1), kural uyumu (`IFBench %92,6–97,0`, #1) ve itiraz direnci (`Pushback 2/90`) zirvededir (`$2,07–$4,00`). *(Not: `sudo L7 %38,3` skoru Fable `%52,2` ve Opus `%46,1`'in gerisindedir — bu yüzden algoritmik/uzun mühendislik aşamalarında çok güçlüdür ama genel üretim riski sezmede Fable/Opus'tan sonra gelir; 272K bağlam eşiği de gözetilmelidir.)*
 
 ### Aşama 3: Alt Adım (Mikro) Planlama (`1.1'i planla` → `PLAN.md` 1.1.1–1.1.4 ve `TASARIM.md` teknik ayrıntısı)
 * **Görev:** Dış aramaya kapalı biçimde mevcut kodu, testleri, `PROJE.md` sözleşmelerini, `KARARLAR.md` dizinini (`plan: K-xxx`) ve `TASARIM.md`'yi okuyarak, başka bir ajanın tahmin yürütmeden uygulayabileceği atomik alt adımları (`PLAN.md`) ve değişecek dosya/fonksiyon/uç-durum/test ayrıntılarını (`TASARIM.md`) yazmak.
@@ -122,11 +122,10 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 * **Görev:** Yetkilendirilmiş atomik adımı uygulamak, testleri çalıştırmak, hataları doğrulamak ve kayıtları güncellemek.
 * **1. Seçim (Netleşmiş Atomik Adımlarda Ana Geliştirici): Gemini 4 Neon (`High`)**
   * **Neden:** Tasarımı ve kabul ölçütü zaten Aşama 2–3'te netleşmiş atomik adımlarda; **`Coding Index 59` (#1)**, **`FC 2.0 %46,2`** (Sonnet `%42,2`'den +4 puan yüksek), **`T-Bench 4.1 %65,2`** (Sonnet ile eşit), **`BenchLM IF 87`** (kapsam ve kayıt kurallarına sadakat), düşük halüsinasyon (`%13,9–14,4`), `Pushback 3/87` ve daha düşük maliyet (`$3,74`) ile güncel verilerde günlük uygulamanın en dengeli lideridir. Ayrıca çoklu bug taramada (`SWE-sweep %39,0`, Antigravity) açık ara öndedir.
-* **2. Seçim (Yorum / Risk Sezme Gerektiren Kodlamada Eş-Tercih): Claude Sonnet 5.5 (`Xhigh`)**
-  * **Neden:** **`sudo L7 %50,6` (#2!)** skoruyla kod yazarken beklenmedik yan etki/üretim riski sezmede Neon'un (`%38,3`) belirgin biçimde önündedir ve `T-Bench 4.1 %65,2 (AA)` ile güçlüdür (`$4,09`).
-  * *Kritik kullanım sınırı:* Daima `Max` yerine `Xhigh` kullanın (`Max` ayarda gereksiz alt-ajan başlatıp kapsam dışına çıkabilir). `BenchLM IF 69,9`, halüsinasyon `%47` ve `Pushback 8–9/90` nedeniyle kapsam sınırını ve kayıt kurallarını sıkı tutun.
-* **3. Seçim (2 Denemede Çözülemeyen Zorlu Bug & Derin Refactor Kurtarıcısı): Claude Opus 5.5 (`Xhigh` / `Max`)**
-  * **Neden:** `AGENTS.md` §6 gereği **aynı hata 2 farklı denemede çözülemezse üçüncüye zorlanmaz**, durulup raporlanır. Kök neden karmaşıksa veya çok dosyalı derin refactor gerekiyorsa `FC 2.0 %47,3`, `SWE Pro %89,9`, `T-Bench 4.1 %65,8` ve `sudo L7 %46,1` ile en güvenilir kurtarıcıdır. *(Uzun soluklu algoritmik/sistem probleminde `OWE-Bench %67,2` lideri **GPT-6.2 Astra `High`/`Max`** de güçlü kurtarıcıdır.)*
+* **2. Seçim (Saf Kalitede Kodlama, Zorlu Bug & Zorunlu Adımlar): Claude Opus 5.5 (`Xhigh` / `Max`)** *(hızlı/ekonomik Claude alternatifi: **Claude Sonnet 5.5 `Xhigh`**)*
+  * **Neden:** `AGENTS.md` §6 gereği **aynı hata 2 farklı denemede çözülemezse üçüncüye zorlanmaz**, durulup raporlanır. Opus 5.5; `FC 2.0 %47,3`, `SWE Pro %89,9`, `T-Bench 4.1 %65,8`, `sudo L7 %46,1`, `Pushback 0–1/90` ve `MacroscopeBench 83,9` (#1) ile hem `Zorunlu` katmanlı adımlarda hem de kilitlenen buglarda en güvenilir kalitedir. *(En ağır repo/mimari kilitlenmelerde `SWE Pro %93,0`, `FSWE v2 %69,9`, `sudo L7 %52,2` ile **Claude Fable 5.2 `High`** devreye alınabilir. `Yok`/`Hafif` adımlarda daha hızlı/ucuz Claude istersen **Sonnet 5.5 `Xhigh`** — `sudo L7 %50,6`, `T-Bench 4.1 %65,2` — kullanılabilir; ancak `Max` yerine `Xhigh` tutun ve `BenchLM IF 69,9` / `Pushback 8–9/90` sınırını gözetin.)*
+* **3. Seçim (Uzun Mühendislik / Hesap / ML Adımları): GPT-6.2 Astra (`High` / `Max`)**
+  * **Neden:** `OWE-Bench %67,2` (#1), `T-Bench 4.1 %66,2`, `IFBench %92,6–97,0` (#1) ve `MacroscopeBench 83,2` ile özellikle karmaşık sayısal/algoritmik adımlarda çok güçlüdür (`$2,07–$4,00`); çıktısını mutlaka terminal testleriyle teyit edin.
 * **Ekonomik Sıralı Worker (Yalnız Test, Lint, Küçük Kod Düzeltme): GPT-6.2 Sol (`Max`)**
   * **Neden:** `FC 2.0 %43,8` ve `T-Bench 4.1 %61,5` kalitesini görev başına yalnızca **`$1,01`** maliyetle sunar.
   * *Kritik sınır:* `AGENTS.md` §3 gereği ana geliştiriciyle eşzamanlı değil **sıralı devir (hand-off)** ile çalıştırın; **`IFBench %58,3–58,6`** ve engel gizleme riski nedeniyle katı kurallı şablon belgelerini (`PLAN.md` / `DURUM.md`) yönetmek yerine harici testle doğrulanabilen kod/test/lint rutinlerinde kullanın.
@@ -148,10 +147,10 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 * **Görev:** 9 adımlı mekanik kapanış: kararları kes-taşı, `OZET.md` (≤15 satır) ve `DURUM.md` (≤30 satır) yaz, klasörü taşı, tüm göreli bağlantıları düzelt/tara, arşivi bozma, belirsiz bilgiyi silmeden sor.
 * **1. Seçim: Gemini 4 Neon (`High`)**
   * **Neden:** Kapanış için gereken 3 ölçütün kesişiminde (`BenchLM IF 87` + `GraphWalks %95,2` + düşük halüsinasyon `%13,9–14,4`) en dengeli ve güvenli liderdir (`$3,74`).
-* **2. Seçim (Ekonomik & En Katı Prosedür Uyumu): GPT-6.2 Astra (`High`)**
-  * **Neden:** `IFBench %92,6–97,0` (#1) ile 9 adım sırasına ve satır sınırlarına en katı uyan modeldir (`$2,07`). *(272K bağlam altında tutun ve halüsinasyon/engel gizleme riski nedeniyle adım 7 bağlantı tarama sonucunu kabuk çıktısından teyit edin.)*
-* **3. Seçim (Çok Büyük ve Hassas Arşivlerde Sıfır Uydurma): Gemini 4 Carbon (`Med` / `High`)**
-  * **Neden:** `GraphWalks %96,2` (#1) ve `%4,2` halüsinasyon (#1) ile belirsiz noktada silme/uydurma riskini en aza indirir. *(Not: `IFBench %58,6–75,2` Neon ve Astra'dan düşük olduğundan satır/biçim sınırlarını kapanış özetinde bir kez gözden geçirin.)*
+* **2. Seçim (Saf Kalitede Güvenli Kapanış): Claude Opus 5.5 (`Xhigh`) / Claude Fable 5.2 (`High`)** *(çok büyük/hassas arşivlerde **Gemini 4 Carbon `Med` / `High`**)*
+  * **Neden:** `AA-LCR %84,7` (#1) / `%83,3`, `BenchLM IF 88` (Fable #1), `sudo L7 %46,1–52,2` (şüpheli bilgiyi silmeden durup sorma refleksi) ve **engel/hata gizleme regresyonu olmaması** nedeniyle veri güvenliği açısından GPT-6.2 Astra'nın önündedir. Çok büyük ve dağınık arşiv klasörlerinde ise **`Gemini 4 Carbon`** (`GraphWalks %96,2` #1, **`%4,2` halüsinasyon** #1) sıfır uydurma avantajı sağlar.
+* **3. Seçim (En Katı Prosedür Uyumu — Çıktı Teyitli): GPT-6.2 Astra (`High`)**
+  * **Neden:** `IFBench %92,6–97,0` (#1) ile 9 adım sırasına ve satır sınırlarına en katı uyan modeldir (`$2,07`). Ancak `GraphWalks`/`AA-LCR` verisinin olmaması ve **engel/hata gizleme riski** nedeniyle 3. sıradadır; kullanıldığında 272K bağlam altında tutun ve adım 7 kırık bağlantı tarama sonucunu kabuk çıktısından mutlaka teyit edin.
 
 ---
 
