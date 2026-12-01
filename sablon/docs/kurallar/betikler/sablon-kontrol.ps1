@@ -199,12 +199,16 @@ try {
     # --- 4. Kırık göreli Markdown bağlantıları ---
     $brokenLinks = 0
     foreach ($rel in @($mdCache.Keys | Sort-Object)) {
+        # Dış kaynaklardan yapıştırılan ham araştırma belgeleri (arastirma/) yerel şablon link kontrolü dışındadır.
+        if ($rel -match '(^|/)arastirma/') { continue }
+        $isArchive = ($rel -match '^docs/arsiv/')
         $fullPath = Join-Path $root ($rel.Replace('/', '\'))
         $fileDir = [IO.Path]::GetDirectoryName($fullPath)
         $prose = Strip-MarkdownCode $mdCache[$rel]
         foreach ($m in [regex]::Matches($prose, '\]\(([^)\s]+)\)')) {
             $link = $m.Groups[1].Value
-            if ($link -match '^(?i:https?:|mailto:|#)') { continue }
+            # Herhangi bir URI şeması (http:, https:, mailto:, sandbox:, file: vb.) veya yalnız #anchor atlanır.
+            if ($link -match '^[A-Za-z][A-Za-z0-9+.-]*:' -or $link.StartsWith('#')) { continue }
             if ($link.Contains('<') -or $link.Contains('>')) { continue }
             $pathPart = [Uri]::UnescapeDataString($link.Split('#')[0])
             if ([string]::IsNullOrWhiteSpace($pathPart)) { continue }
@@ -212,12 +216,20 @@ try {
                 $resolved = [IO.Path]::GetFullPath((Join-Path $fileDir $pathPart.Replace('/', '\')))
             } catch {
                 $brokenLinks++
-                Add-CheckError 'LINK' $rel ('Geçersiz bağlantı yolu: ' + $link) 'Bağlantıyı geçerli bir göreli yol olarak düzelt.'
+                if ($isArchive) {
+                    Add-CheckWarning 'LINK' $rel ('Eski arşivde geçersiz bağlantı yolu: ' + $link) 'Arşiv değiştirilmez; bilgi amaçlı not edildi.'
+                } else {
+                    Add-CheckError 'LINK' $rel ('Geçersiz bağlantı yolu: ' + $link) 'Bağlantıyı geçerli bir göreli yol olarak düzelt.'
+                }
                 continue
             }
             if (-not (Test-Path -LiteralPath $resolved)) {
                 $brokenLinks++
-                Add-CheckError 'LINK' $rel ('Kırık göreli bağlantı: ' + $link) 'Hedef dosya/klasör yolunu düzelt veya eksik hedefi oluştur.'
+                if ($isArchive) {
+                    Add-CheckWarning 'LINK' $rel ('Eski arşivde kırık göreli bağlantı: ' + $link) 'Arşiv değiştirilmez; yeni aşamalarda referans verirken dikkat et.'
+                } else {
+                    Add-CheckError 'LINK' $rel ('Kırık göreli bağlantı: ' + $link) 'Hedef dosya/klasör yolunu düzelt veya eksik hedefi oluştur.'
+                }
             }
         }
     }

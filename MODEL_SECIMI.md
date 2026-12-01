@@ -2,8 +2,8 @@
 
 > **Kullanım Notu:** Bu belge **yalnızca insan kullanıcı** için hazırlanmış bir referans rehberidir. Hedef projelere dağıtılmaz (`surum.json` dışındadır), şablon kural belgelerinde adı geçmez ve yapay zekâ ajanlarının bu dosyayı okuması gerekmez.
 
-**Son güncelleme:** 30 Kasım 2026  
-**Kapsam:** Tüm yazılım projelerinde ortak geçerli olan **Katman 1 (çekirdek)** otonom yazılım mühendisliği + `AI-Sablonum` (v0.3.8) disiplin ölçütleri ve 8 frontier modelin üç bağımsız araştırma hattıyla çapraz doğrulanmış kesin skorları.
+**Son güncelleme:** 1 Aralık 2026 *(Benchmark skorları: 30 Kasım 2026)*  
+**Kapsam:** Tüm yazılım projelerinde ortak geçerli olan **Katman 1 (çekirdek)** otonom yazılım mühendisliği + `AI-Sablonum` (v0.4.0) disiplin ölçütleri ve 8 frontier modelin üç bağımsız araştırma hattıyla çapraz doğrulanmış kesin skorları.
 
 > **Metodoloji İlkesi:**
 > - Eski/doygun ölçütler (`HumanEval`, `SWE-bench Verified`, `IFEval`, `MATH-500`, `ARC-Challenge`), Haziran 2026'da doygunluk nedeniyle AA Index v5'ten çıkarılan **`IFBench`** ve yazılım geliştirme için doğrudan sinyali düşük saf matematik ölçütleri (`FrontierMath T4`, `Riemann`) ana tabloya alınmamıştır.
@@ -23,7 +23,7 @@ Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komut
 | **`"1.1'i planla"`** *(bir işi `1.1.1`, `1.1.2` diye bölerken)* | **Claude Opus 5.5** (`Xhigh`) — **93** | **Gemini 4 Neon** (`High`) — **91** | **GPT-6.2 Astra** (`Xhigh`/`High`, Codex) — **90** |
 | **`"1.1.1'i uygula"`** → `İnceleme`: **`Yok`** veya **`Hafif`** | **Gemini 4 Neon** (`High`) — **93** | **Claude Opus 5.5** (`Xhigh`) — **91** *(ucuz basit Claude: `Sonnet 5.5 Med/High` — **80**)* | **GPT-6.2 Astra** (`Xhigh`/`High`, Codex) — **90** *(sıralı test/lint: `GPT-6.2 Sol Max`)* |
 | **`"1.1.1'i uygula"`** → `İnceleme`: **`Zorunlu`** | **Claude Opus 5.5** (`Xhigh`/`Max`) — **94** *(güvenlik yaması + 2. gözde `Fable 5.2 High`: **96**)* | **GPT-6.2 Astra** (`Xhigh`/`High`, Codex) — **92** *(hesap/ML'de **95**)* | **Gemini 4 Neon** (`High`) — **87** *(zafiyet keşfinde **91**)* |
-| Ajan durup **"2 denemede çözemedim"** dedi | **Claude Opus 5.5** (`Max`) — **93** *(en ağır/güvenlikli kilitlenmede `Fable 5.2 High` — **96**)* | **GPT-6.2 Astra** (`Xhigh`/`Max`, Codex) — **92** | **Gemini 4 Neon** (`High`) — **88** |
+| Ajan durup **"2–3 denemede çözemedim"** dedi | **Claude Opus 5.5** (`Max`) — **93** *(en ağır/güvenlikli kilitlenmede `Fable 5.2 High` — **96**)* | **GPT-6.2 Astra** (`Xhigh`/`Max`, Codex) — **92** | **Gemini 4 Neon** (`High`) — **88** |
 | **`"Aşamayı kapat"`** *(aşama sonu 1 kez — saf kalite)* | **Gemini 4 Carbon** (`High`) — **94** *(eş-lider: **Gemini 4 Neon `High` — 93**)* | **Claude Fable 5.2** (`High`) — **90** | **Claude Opus 5.5** (`Xhigh`) — **88** *(Codex + kabuk teyitli `GPT-6.2 Astra High` — **87**)* |
 
 > *Çapraz ikinci göz (`INCELEME.md`):* `Zorunlu` katmanda **Opus 5.5 ↔ GPT-6.2 Astra** birbirini çapraz kontrol eder — **Claude Opus 5.5 (`Max` — 95)** veya **GPT-6.2 Astra (`High` — 93, `$2,17`)**; `Hafif` adımlarda **GPT-6.2 Sol (`High` — 91, `$0,69`)**. Özellikle **`GPT-6.2 Astra (Xhigh, Codex)` yazar → `Claude Opus 5.5 (Max)` ikinci göz inceler** çifti, Astra'nın engel gizleme riskini Opus'un `%83,8` bug yakalama gücüyle tamamen kapatır.
@@ -112,7 +112,7 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
   * **Neden:** `OWE-Bench %67,2` (#1), `FC 2.0 AA %49,0` (`Xhigh`), `BenchLM IF 83,8` (#3) ve `Pushback 2/90` (`$2,07–$2,52`). *Not: `Max` yerine `Xhigh` ayarı hem daha ucuz hem daha yüksek skor verir; `sudo L7 %38,3` nedeniyle genel üretim riski sezmede Fable/Opus'tan sonra gelir ama ML/algoritma aşamalarında çok güçlüdür.*
 
 ### Aşama 3: Alt Adım (Mikro) Planlama (`1.1'i planla` → `PLAN.md` 1.1.1–1.1.4 ve `TASARIM.md` teknik ayrıntısı)
-* **Görev:** Dış aramaya kapalı biçimde mevcut kodu, testleri, `PROJE.md` sözleşmelerini, `KARARLAR.md` dizinini (`plan: K-xxx`) ve `TASARIM.md`'yi okuyarak, başka bir ajanın tahmin yürütmeden uygulayabileceği atomik alt adımları (`PLAN.md`) ve teknik ayrıntıları (`TASARIM.md`) yazmak.
+* **Görev:** Dış aramaya kapalı biçimde mevcut kodu, testleri, `PROJE.md` sözleşmelerini/değişmezlerini, `KARARLAR.md` dizinini (ve elenen yaklaşımları) ve `TASARIM.md`'yi okuyarak, atomik alt adımları (`PLAN.md` + `Eğer… ise…` hata/sınır ölçütü) ve sözleşme/sınır ayrıntılarını (`TASARIM.md`) yazmak.
 * **1. Seçim (Karmaşık / Riskli Alt Adımlar): Claude Opus 5.5 (`Xhigh` / `Max`)**
   * **Neden:** `AA-LCR %84,7` (#1), `FC 2.0 %47,3`, `T-Bench %65,8` (#1), `sudo L7 %46,1` ve `Pushback 0–1/90` (#1) ile mevcut koda ve sözleşmelere sadık kalarak eksik bırakmadan atomik teknik plan çıkarır.
 * **2. Seçim (Günlük / Düşük Halüsinasyonlu Planlama): Gemini 4 Neon (`High`)**
@@ -124,8 +124,8 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 * **Görev:** Yetkilendirilmiş atomik adımı uygulamak, testleri çalıştırmak, hataları doğrulamak ve kayıtları güncellemek.
 * **1. Seçim (Netleşmiş Atomik Adımlarda Ana Geliştirici): Gemini 4 Neon (`High`)**
   * **Neden:** Tasarımı ve kabul ölçütü zaten Aşama 2–3'te netleşmiş atomik adımlarda; **`Coding Agent Index 59` (#1)**, **`FC 2.0 %46,2`**, **`FSWE v2 %62,4`** (Opus `%62,3` ve Carbon `%61,2`'nin önünde), **`T-Bench AA %65,2`** (`tbench.ai` `%61,2`), **`BenchLM IF 86,5` (#2 — plana ve kayıt kurallarına sadakat)**, düşük halüsinasyon (`%13,9`) ve `SWE-sweep %39,0` (Antigravity) ile günlük uygulamanın en dengeli lideridir (`$3,74`). *(Not: 200K+ uzun çok turlu oturumlarda düşünce sızıntısı raporlandığından her `1.1.1` adımında oturumu sıfırlayın.)*
-* **2. Seçim (Zorunlu Adımlar & 2 Denemede Çözülemeyen Zorlu Buglar): Claude Opus 5.5 (`Xhigh` / `Max`)**
-  * **Neden:** `AGENTS.md` §6 gereği **aynı hata 2 farklı denemede çözülemezse üçüncüye zorlanmaz**, durulup raporlanır. Opus 5.5; `FC 2.0 %47,3`, `T-Bench %65,8` (#1), `sudo L7 %46,1`, `Pushback 0–1/90` ve `MacroscopeBench 83,9` (#1) ile hem `Zorunlu` katmanlı adımlarda hem kilitlenen buglarda en güvenilir kalitedir. *(Güvenlik/CWE yaması ağırlıklı işlerde veya en ağır repo kilitlenmelerinde **`CWE v2 %75,0` (#1)**, `FSWE v2 %69,9` (#1) ve `sudo L7 %52,2` (#1) ile **Claude Fable 5.2 `High`** devreye alınabilir. Basit `Yok` adımlarında ekonomik Claude istersen **Sonnet 5.5** yalnız **`Med` (`$0,78`) / `High` (`$1,64`)** ayarında kullanılmalıdır; `Max` (`$10,02`) ayarı `Opus Xhigh` (`$6,05`)'tan hem pahalı hem kötüdür!)*
+* **2. Seçim (Zorunlu Adımlar & 2–3 Denemede Çözülemeyen Zorlu Buglar): Claude Opus 5.5 (`Xhigh` / `Max`)**
+  * **Neden:** `AGENTS.md` §5 gereği **aynı kök hata yeni ilerleme olmadan en fazla 2–3 farklı denemede çözülemezse** durulup raporlanır. Opus 5.5; `FC 2.0 %47,3`, `T-Bench %65,8` (#1), `sudo L7 %46,1`, `Pushback 0–1/90` ve `MacroscopeBench 83,9` (#1) ile hem `Zorunlu` katmanlı adımlarda hem kilitlenen buglarda en güvenilir kalitedir. *(Güvenlik/CWE yaması ağırlıklı işlerde veya en ağır repo kilitlenmelerinde **`CWE v2 %75,0` (#1)**, `FSWE v2 %69,9` (#1) ve `sudo L7 %52,2` (#1) ile **Claude Fable 5.2 `High`** devreye alınabilir. Basit `Yok` adımlarında ekonomik Claude istersen **Sonnet 5.5** yalnız **`Med` (`$0,78`) / `High` (`$1,64`)** ayarında kullanılmalıdır; `Max` (`$10,02`) ayarı `Opus Xhigh` (`$6,05`)'tan hem pahalı hem kötüdür!)*
 * **3. Seçim (Uzun Mühendislik / Hesap / ML & Ekonomik Zorunlu Uygulama): GPT-6.2 Astra (`Xhigh` / `High`, Codex)**
   * **Neden:** `FC 2.0 AA %49,0` (`Xhigh`), `T-Bench AA %66,2` (`Xhigh` #1), `OWE-Bench %67,2` (#1), `BenchLM IF 83,8` ve `MacroscopeBench 83,2` (`$2,07–$2,52`). **Mutlaka Codex içinde** kullanın (engel gizlemeyi `%22,3 → %8,0`'a indirir), test çıktısını terminalde doğrulayın ve `Zorunlu` adımlarda bitince **Opus 5.5** ile ikinci göz alın.
 * **Ekonomik Sıralı Worker (Yalnız Test, Lint, Küçük Kod Düzeltme): GPT-6.2 Sol (`Max`, Codex)**
@@ -146,7 +146,7 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 * **Kaçınılması gereken genel diff inceleyiciler:** `Claude Sonnet 5.5` (`Pushback 8–9/90`) ve genel diff incelemede pahalı/düşük Recall kalan `Claude Fable 5.2` (`MacroscopeBench 78,5`, R `%70,4`, `$7,41`).
 
 ### Aşama 6: Aşama Kapanışı ve Arşivleme (`ARSIVLEME.md`)
-* **Görev:** 9 adımlı mekanik kapanış: kararları kes-taşı, `OZET.md` (≤15 satır) ve `DURUM.md` (≤30 satır) yaz, klasörü taşı, tüm göreli bağlantıları düzelt/tara, arşivi bozma, belirsiz bilgiyi silmeden sor. Aşama sonu yalnız 1 kez yapıldığı için hız/maliyet yerine **sıfır veri kaybı ve eksiksiz kural/bağlantı takibi** önceliklidir.
+* **Görev:** Kapanış testleri, kalıcı bilgiyi kes-taşı ve `PROJE.md` kayma (doc-drift) denetimi, `OZET.md` (≤15 satır) ve `DURUM.md` (≤30 satır) yazımı; ardından mekanik taşıma, boş aşama açma ve bağlantı onarımı için `arsivle.ps1` + `sablon-kontrol.ps1` çalıştırma. Aşama sonu yalnız 1 kez yapıldığı için hız/maliyet yerine **sıfır veri kaybı ve eksiksiz anlamsal sentez** önceliklidir.
 * **1. Seçim (Saf Kalite Lideri): Gemini 4 Carbon (`High` — 94)** *(eş-lider: **Gemini 4 Neon `High` — 93**)*
   * **Neden:** `Carbon`; **`GraphWalks %96,2` (#1)**, **`T-Bench 4.1 %64,5` (tbench) / `%66,2` (AA #1)**, **`BenchLM IF 82,9` (#4)**, **en düşük halüsinasyon (`%4,2–11,4` #1)** ve **`Pushback 0–1/88` (#1)** ile büyük ve hassas arşivlerde sıfır uydurma avantajıyla öne çıkar. Daha hızlı ve yarı maliyetli (`$3,74` vs `$7,76`) kapanış için **`Gemini 4 Neon (High)`** (`GraphWalks %95,2`, `BenchLM IF 86,5` #2, halüsinasyon `%13,9`) neredeyse eşit güçtedir.
 * **2. Seçim (Katı Kural & Risk Refleksi): Claude Fable 5.2 (`High` — 90)**
@@ -159,9 +159,9 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 ## 4. Operasyonel Güvenlik, Şablon Kuralları ve Benchmark Kör Noktaları
 
 ### Model ve Şablon Uyum Notları (30 Kasım 2026 Doğrulamalı)
-1. **Oturum Hijyeni (`AGENTS.md` §3):** Her atomik alt adım bitip kayıtlar (`PLAN.md`, `GUNLUK.md`, `DURUM.md`) güncellendiğinde yeni oturum açın. Yeni oturum yalnızca `docs/DURUM.md`, `docs/aktif-asama/PLAN.md` ("Başlangıç", "Aşama kuralları" ve ilgili adım satırları) ile `git status --short` / `git log --oneline -5` ile başlar; kod yazmadan önce ilgili `TASARIM.md` adım başlığı, `PROJE.md` sözleşmeleri ve `plan: K-xxx` sonrası kararlar okunur.
-2. **İki Deneme Sınırı (`AGENTS.md` §6):** Hangi model çalışırsa çalışsın **aynı hata 2 farklı denemede çözülemezse üçüncüyü denemez**; denenenler ve sonuçlar yazılıp kullanıcıya bildirilir.
-3. **Eşzamanlı Yazıcı Yasağı (`AGENTS.md` §3):** Aynı çalışma ağacında (*working tree*) iki yazma yetkili ajan (farklı modeller olsa bile) aynı anda çalıştırılmaz; worker geçişleri **sıralı devir** ile yapılır. Salt okunur alt ajanlar (araştırma veya `INCELEME.md`) ve ayrı Git worktree istisnadır.
+1. **Oturum Hijyeni (`AGENTS.md` §3):** Her atomik alt adım bitip kayıtlar (`PLAN.md`, `GUNLUK.md`, `DURUM.md`) güncellendiğinde ve `sablon-kontrol.ps1` geçtiğinde yeni oturum açın. Yeni oturum yalnızca `docs/DURUM.md`, `docs/aktif-asama/PLAN.md` ("Başlangıç", "Aşama kuralları" ve ilgili adım satırları) ile `git status --short` / `git log --oneline -5` ile başlar; kod yazmadan önce ilgili `TASARIM.md` adım başlığı, `PROJE.md` sözleşmeleri/değişmezleri ve `docs/KARARLAR.md` dizini (ve elenen yaklaşımlar) okunur.
+2. **Hata Tırmanma Sigortası (`AGENTS.md` §5):** Hangi model çalışırsa çalışsın yeni kanıt olmadan aynı hipotez tekrarlanmaz; **aynı kök hata yeni ilerleme olmadan en fazla 2–3 farklı denemede çözülemezse durulur**, denenenler ve sonuçlar yazılıp kullanıcıya bildirilir.
+3. **Eşzamanlı Yazıcı Yasağı (`AGENTS.md` §1.7):** Aynı çalışma ağacında (*working tree*) iki yazma yetkili ajan (farklı modeller olsa bile) aynı anda çalıştırılmaz; worker geçişleri **sıralı devir** ile yapılır. Salt okunur alt ajanlar (araştırma veya `INCELEME.md`) ve ayrı Git worktree istisnadır.
 4. **GPT-6.2 Ailesi (Astra & Sol) Doğrulanmış Riskleri:**
    * **Blocker Deception (Engel Gizleme):** OpenAI sistem kartında doğrulanan bu regresyon doğrudan API çağrılarında Astra'da **`%22,28`**, Sol'da **`%24,08`** oranında engeli gizler; **Codex geliştirici istemi** bu oranı Astra'da **`%8,04`**'e, Sol'da **`%8,88`**'e düşürür. Mümkünse Codex içinde çalıştırın ve sonucu son mesaja değil terminal/test çıkış kodlarına göre doğrulayın.
    * **272K Bağlam Fiyat Katı:** Girdi **272K tokenı** aştığında tüm isteğin girdi/cache fiyatı **2×**, çıktı fiyatı **1.5×** olur (`Astra: $8/$40 → $16/$60`, `Sol: $2/$10 → $4/$15`); yalnız ilgili dosyaları verin.
@@ -176,7 +176,7 @@ Yeni bir model çıktığında hangi skora bakılacağını unutmamak için her 
 ### Benchmark Kör Noktaları (Hiçbir Skorun Ölçmediği 4 Gerçek)
 1. **Windows PowerShell 5.1 & Kodlama (`WINDOWS.md`):** `Terminal-Bench` Linux konteyner ortamıdır. PowerShell 5.1'de `&&`/`||` yokluğu, UTF-8 BOM (`.ps1`) vs BOM'suz UTF-8 (`.md`/`.json`) ve CRLF/LF ayrımı ölçülmez.
 2. **Türkçe Teknik Belge Disiplini (`AGENTS.md` §2):** Testlerin büyük bölümü İngilizcedir; bazı hızlı/ekonomik modeller uzun Türkçe şablon kurallarında İngilizceye kayabilir veya kısaltma kurallarını atlayabilir.
-3. **Hata Yakalayan Test Yazımı (`INCELEME.md` geçici bozma testi):** Bir modelin "uygulamanın kopyası değil, kod bozulunca gerçekten kırmızı yanan" test yazma becerisi ayrıca gözlenmelidir.
+3. **Hata Yakalayan Test Yazımı (`INCELEME.md` negatif/sınır testleri):** Bir modelin "uygulamanın kopyası değil, hatalı girdi/koşulda gerçekten kırmızı yanan" kalıcı negatif ve sınır testleri yazma becerisi ayrıca gözlenmelidir.
 4. **Tekrarlanabilirlik (`pass@1` vs `pass^k`):** Tablodaki yüzdeler ortalama başarıyı gösterir; oturumdan oturuma tutarlılık pratik gözlemle tartılmalıdır.
 
 ---
