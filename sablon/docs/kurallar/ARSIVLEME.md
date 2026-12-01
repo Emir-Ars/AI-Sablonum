@@ -49,10 +49,10 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
 
 4. **Özet yaz.** `docs/aktif-asama/OZET.md` dosyasını oluştur (en fazla 15 satır): aşamanın amacı, yapılan alt adımlar, proje geneline taşınan kararlar, devreden işler, kapanış testi sonucu.
 
-5. **Mekanik taşıma, boş aşama açma ve bağlantı doğrulama (`arsivle.ps1`).** Aşağıdaki komutu önce kuru çalıştırma ile (ör. Aşama 2 ve `kisa-ad` için) kontrol et, sonra `-Uygula` ile çalıştır:
+5. **Mekanik taşıma, boş aşama açma ve bağlantı doğrulama (`arsivle.ps1`).** Aşağıdaki komutu önce kuru çalıştırma ile (ör. Aşama 2 ve `kisa-ad` için; projede `faz-02` gibi mevcut bir adlandırma varsa `-KisaAd` yerine `-KlasorAdi "faz-02"` kullanarak) kontrol et, sonra `-Uygula` ile çalıştır:
    ```powershell
-   powershell.exe -NoProfile -File .\docs\kurallar\betikler\arsivle.ps1 -AsamaNo 2 -KisaAd "kisa-ad"
-   powershell.exe -NoProfile -File .\docs\kurallar\betikler\arsivle.ps1 -AsamaNo 2 -KisaAd "kisa-ad" -Uygula
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\docs\kurallar\betikler\arsivle.ps1 -AsamaNo 2 -KisaAd "kisa-ad"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\docs\kurallar\betikler\arsivle.ps1 -AsamaNo 2 -KisaAd "kisa-ad" -Uygula
    ```
    Betik şu mekanik işleri deterministik olarak yapar:
    - Tüm alt adımların `Doğrulandı` olduğunu ve `OZET.md`'nin 1–15 satır olduğunu doğrular; hedef `docs/arsiv/NN-kisa-ad/` zaten varsa üzerine yazmadan durur.
@@ -66,7 +66,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
 6. **Ana belgeleri güncelle ve sağlık kontrolünü doğrula.**
    - `docs/YOL_HARITASI.md`: aşama satırı `Tamamlandı`, arşiv sütununa `arsiv/NN-kisa-ad/OZET.md` bağlantısı.
    - `docs/DURUM.md`: baştan yaz (`Aktif aşama: Yok (Aşama N kapandı)`, `Güncel alt adım: Yok`, `Son yapılan` bölümüne özet bağlantısı, `Sonraki devam noktası`na sıradaki aşama araştırması ve kullanıcı seçiminin beklendiği notu).
-   - Son kez `powershell.exe -NoProfile -File .\docs\kurallar\betikler\sablon-kontrol.ps1` çalıştırıp `HATA=0` olduğunu gör.
+   - Son kez `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\docs\kurallar\betikler\sablon-kontrol.ps1` çalıştırıp `HATA=0` olduğunu gör.
 
 7. **Commit öner.** Değişen ve taşınan dosyaların listesini ve Türkçe commit mesajını öner; onay gelince commit et (`docs/kurallar/GIT.md`).
 

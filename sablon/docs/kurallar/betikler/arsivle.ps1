@@ -1,11 +1,12 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateRange(1, 99)]
     [int]$AsamaNo,
-    [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[a-z0-9]+(-[a-z0-9]+)*$')]
+    [ValidatePattern('^$|^[a-z0-9]+(-[a-z0-9]+)*$')]
     [string]$KisaAd,
+    [ValidatePattern('^$|^[a-z0-9]+(-[a-z0-9]+)*$')]
+    [string]$KlasorAdi,
     [switch]$Uygula,
     [string]$ProjeKoku
 )
@@ -87,7 +88,13 @@ try {
     $aktifRoot = Join-Path $docsRoot 'aktif-asama'
     $arsivRoot = Join-Path $docsRoot 'arsiv'
     $sablonRoot = Join-Path $docsRoot 'kurallar\sablonlar'
-    $arsivName = '{0:D2}-{1}' -f $AsamaNo, $KisaAd
+    if (-not [string]::IsNullOrWhiteSpace($KlasorAdi)) {
+        $arsivName = $KlasorAdi
+    } elseif (-not [string]::IsNullOrWhiteSpace($KisaAd)) {
+        $arsivName = '{0:D2}-{1}' -f $AsamaNo, $KisaAd
+    } else {
+        throw 'Klasör adı belirlenemedi: -KisaAd (ör. "temel") veya mevcut proje düzeni için -KlasorAdi (ör. "faz-02") ver.'
+    }
     $targetDir = Join-Path $arsivRoot $arsivName
 
     foreach ($p in @($docsRoot, $aktifRoot, $arsivRoot, $sablonRoot)) { Assert-UnredirectedPath $p }

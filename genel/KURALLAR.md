@@ -55,7 +55,7 @@ Kayıt oturum sonuna bırakılmaz: adım bitince, doğrulama değişince, karar/
 
 - Aynı bilgi iki yere yazılmaz, bağlantı verilir. **Bilinen sınır:** bileşen → `docs/PROJE.md`; proje geneli → `docs/ACIK_KONULAR.md`; bu aşama → `PLAN.md` "Bilinen sınırlar".
 - Biçimler ilgili belgenin başındadır; çelişkide bu dosya geçerlidir. Tarih/saat kabuktan alınır. Aşama ilk adımında `YOL_HARITASI.md` `Devam ediyor`, ilgili üst satır `Uygulanıyor` olur.
-- Planlama, alt adım bitişi ve kapanışta `powershell.exe -NoProfile -File .\docs\kurallar\betikler\sablon-kontrol.ps1` çalıştırılır.
+- Planlama, alt adım bitişi ve kapanışta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\docs\kurallar\betikler\sablon-kontrol.ps1` çalıştırılır.
 
 ## 5. Kalite, doğrulama, kurallar ve kabuk
 
