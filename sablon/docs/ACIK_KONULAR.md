@@ -1,6 +1,6 @@
 # Açık konular
 
-> Her oturumda okunmaz. Aşama planlarken, aşama kapatırken ve ilgili konu gelince aranarak okunur. Bir karar verildiğinde satırı buradan silinir ve `KARARLAR.md` dosyasına yazılır.
+> Her oturumda okunmaz. Aşama planlarken, aşama kapatırken ve ilgili konu gelince aranarak okunur. Bir karar verildiğinde satırı buradan silinir ve `KARARLAR.md` dosyasına yazılır. Uygulama sırasında tesadüfen fark edilen kapsam dışı hata veya teknik borç, kapsamı büyütmeden tek satır olarak buraya not edilir.
 
 ## Bekleyen kararlar
 
@@ -15,8 +15,8 @@ Bileşene özgü teknik sınırlar `docs/PROJE.md` dosyasındadır; burada yaln�
 
 - Henüz yok.
 
-## Sonraki aşamalara devreden notlar
+## Sonraki aşamalara devreden notlar ve yan bulgular
 
-Bir aşamada fark edilen ama o aşamanın işi olmayan, ilgili aşama planlanırken okunacak notlar. İlgili aşama kapanınca satır ya karara/plana dönüşür ya da silinir.
+Bir aşamada fark edilen ama o aşamanın işi olmayan, ilgili aşama planlanırken okunacak notlar ve kapsam dışı teknik borçlar. İlgili aşama kapanınca satır ya karara/plana dönüşür ya da silinir.
 
 - Henüz yok.

@@ -107,7 +107,7 @@ powershell.exe -NoProfile -File .\guncelle.ps1 -TargetDirectory "C:\Projeler\Pro
 - **Sınırlar:** yalnız satır sonu (CRLF/LF) farkı olan dosya "aynı" sayılır ve yeniden yazılmaz; içeriği kurulumdan beri değişmemiş ama satır sonu CRLF↔LF dönmüş rehber ve şablon dosyaları da yeni sürümde güncellenir ve hedef `.md` dosyasının CRLF biçimi korunur. Bunun dışındaki karşılaştırma bayt düzeyindedir: BOM eklenmiş veya içeriği değişmiş dosya "sen değiştirmişsin" diye raporlanır ve güvenli tarafta kalınır. Hedefte `.ai-sablon/kurulum.json` yoksa betik çıkış kodu 1 ile durur.
 - Betik yalnız `kur.ps1` ile kurulmuş projeler içindir ve yedekten geri yükleme yapmaz; geri almak için yedek klasöründeki dosyayı kendin kopyalarsın.
 
-Güncellemeden sonra ajana şunu söyle: "Ortak kısım güncellendi. Projeye özel kurallarda, docs/kurallar/proje-*.md dosyalarında ve aşama kurallarında artık ortak kurala girmiş veya onunla çelişen maddeleri listele; AGENTS.md'yi ölç. Değişiklik yapma, önce listeyi göster." Silmek veya değiştirmek senin kararındır. Bu, aşama kapanışındaki tekrar ve çelişki kontrolünün (`docs/kurallar/ARSIVLEME.md` adım 3) güncelleme anındaki karşılığıdır; yeni ortak kurallar `AGENTS.md` dosyasını 20 bin karakter eşiğinin üstüne çıkarabilir.
+Güncellemeden sonra ajana şunu söyle: "Ortak kısım güncellendi. Projeye özel kurallarda, docs/kurallar/proje-*.md dosyalarında ve aşama kurallarında artık ortak kurala girmiş veya onunla çelişen maddeleri listele; `docs/kurallar/betikler/sablon-kontrol.ps1` çalıştır. Değişiklik yapma, önce listeyi göster." Silmek veya değiştirmek senin kararındır. Yeni ortak kurallar `AGENTS.md` dosyasını `16 KB` uyarı / `22 KB` sınır eşiğine yaklaştırabilir (`sablon-kontrol.ps1` bunu ölçer).
 
 ### Dolu belgeleri yeni biçime geçirme
 
@@ -150,34 +150,43 @@ v0.3.8 ile şu iyileştirmeler geldi:
 - **Güncelleyici, test ve CI sıkılaştırması:** `kurulum.json` `installedFiles` girdilerine geriye uyumlu `lfSha256` eklendi; `guncelle.ps1` CRLF↔LF dönmüş değiştirilmemiş rehberleri günceller ve hedef `.md` CRLF biçimini korur. `tests/kur-smoke.ps1` tüm `.ps1` dosyalarının BOM'unu, `kur.ps1`–`guncelle.ps1` paritesini (`R3`) ve CRLF/LF rehber güncellemesini (`U20`) doğrular; `tests/bilinen-hashler.ps1` fazla hash durumunda da hata verir.
 - **Dolu projelerde güncelleme:** `guncelle.ps1` ortak `AGENTS.md` kısmını ve değiştirilmemiş rehber/şablon dosyalarını otomatik yeniler; dolu `DURUM.md` ve `aktif-asama/` belgeleri korunur (yeni boş şablon düzenleri sonraki aşamalarda veya isteğe bağlı olarak uygulanır).
 
+v0.4.0 ile şablon iki ana eksende sadeleştirilip deterministik doğrulamayla güçlendirildi:
+- **`AGENTS.md` diyeti (`%56,3` küçülme):** Ortak kurallar `14.784 karakter / 16.044 bayt` boyutundan `6.506 karakter / 7.004 bayt` (`73` satır) düzeyine indirildi; Antigravity `24.000 bayt` tavanında `>16 KB` özel kural boşluğu açıldı. Boyut eşikleri `16 KB` uyarı / `22 KB` sınır oldu.
+- **Proje-içi yerel deterministik betikler (`docs/kurallar/betikler/`):** Global araç ayarlarına dokunmadan hedef projeye kurulan **`sablon-kontrol.ps1`** (satır/boyut sınırları, kırık göreli bağlantılar, `KARARLAR.md` dizin bütünlüğü, `PLAN`–`TASARIM` tutarlılığı, UTF-8 BOM/kodlama ve Git hijyeni) ve **`arsivle.ps1`** (kuru çalıştırma + `git mv`, boş aşama açma, `../` bağlantı güncelleme ve otomatik doğrulama) eklendi.
+- **Kırılgan manuel ritüellerin temizlenmesi ve yeni desenler:** `INCELEME.md` elle geçici kod bozma+hash ritüeli kaldırılıp yerine kalıcı negatif/sınır testleri getirildi; `PLAN.md` ~300 karakter satır kısaltma, manuel `plan: K-xxx` ve sabit 3 günlük kaydı kotası kaldırıldı. `PLANLAMA.md`'ye 3 kademeli iş seçici (Triage), EARS hata/sınır kabul ölçütü, brownfield haritalama ve çoklu dosya refactor güvenliği; `TASARIM.md`'ye "Dokunulmayacak değişmezler"; `KARARLAR.md`'ye "Elenen yaklaşımlar ve tuzaklar"; `PROJE.md`'ye `Son doğrulanan commit` ve "Alan değişmezleri"; `AGENTS.md`'ye hibrit 2–3 kanıtlı hata tırmanma sigortası ile geri alınabilir yerel ayrıntıda ilerleme dengesi eklendi.
+- **Dolu projelerde güncelleme:** `guncelle.ps1 -Uygula` mevcut projelere `docs/kurallar/betikler/` betiklerini otomatik ekler, `AGENTS.md` ortak kısmını yeni kısa sürüme yenilerken `Projeye özel kurallar` ve dolu hafıza belgelerini korur.
+
 ## Kurulan dosyalar
 
 ```text
 ProjeAdi/
-├── AGENTS.md                 Ortak kurallar (Codex ve Antigravity doğrudan okur)
+├── AGENTS.md                 Ortak kurallar (~7 KB harita; Codex ve Antigravity doğrudan okur)
 ├── CLAUDE.md                 @AGENTS.md (Claude aynı kuralları okur)
 ├── GEMINI.md                 @AGENTS.md (Gemini CLI ve Code Assist aynı kuralları okur)
 ├── .ai-sablon/kurulum.json   Kurulan sürüm ve dosya özetleri
 └── docs/
-    ├── DURUM.md              Şu an neredeyiz (oturum başında ilk okunan)
+    ├── DURUM.md              Şu an neredeyiz (≤30 satır, oturum başında ilk okunan)
     ├── YOL_HARITASI.md       Ana aşamalar ve durumları
-    ├── KARARLAR.md           Karar dizini (hepsi, tek satır) + proje geneli kararların tam metni
-    ├── ACIK_KONULAR.md       Bekleyen kararlar, proje düzeyi sınırlar, devreden notlar
-    ├── PROJE.md              Kodun güncel yapısı, komutlar, veri biçimleri
+    ├── KARARLAR.md           Karar dizini + elenen yaklaşımlar + proje geneli kararlar
+    ├── ACIK_KONULAR.md       Bekleyen kararlar, proje düzeyi sınırlar, kapsam dışı yan bulgular
+    ├── PROJE.md              Kodun güncel haritası, komutlar, sözleşmeler, alan değişmezleri
     ├── arastirma/            Genel araştırma belgelerin
     ├── aktif-asama/          Yalnız şu anki aşama
-    │   ├── TASARIM.md        Aşama tasarımı, riskler, farklar (durum yazılmaz)
+    │   ├── TASARIM.md        Aşama tasarımı, değişmezler, riskler, farklar (durum yazılmaz)
     │   ├── PLAN.md           Alt adımlar (1.1, 1.2 …) ve durumları
     │   ├── KARARLAR.md       Yalnız bu aşamayı ilgilendiren kararların tam metni
-    │   ├── GUNLUK.md         Yapılan iş ve test sonuçları
+    │   ├── GUNLUK.md         Olay günlüğü, yapılan iş ve doğrulama kanıtları
     │   └── arastirma/        Bu aşamanın araştırma belgeleri
     ├── arsiv/                Biten aşamalar (her oturumda okunmaz)
-    └── kurallar/             Yalnız gerektiğinde okunan ayrıntılar
-        ├── PLANLAMA.md       Yol haritası, aşama planı, test komutu bulma
+    └── kurallar/             Yalnız gerektiğinde okunan ayrıntılar ve yerel betikler
+        ├── PLANLAMA.md       3 kademeli seçici, yol haritası, aşama/alt adım planı, brownfield
         ├── ARSIVLEME.md      Aşama kapanış adımları
-        ├── INCELEME.md       Riskli işlerde bağımsız inceleme
+        ├── INCELEME.md       Riskli işlerde bağımsız inceleme (Zorunlu / Hafif / Yok)
         ├── GIT.md            Commit ve push ayrıntıları
         ├── WINDOWS.md        PowerShell ve dosya kodlaması
+        ├── betikler/         Proje-içi deterministik PowerShell 5.1 betikleri
+        │   ├── sablon-kontrol.ps1  Boyut, satır, kırık bağlantı, karar/plan ve BOM denetimi
+        │   └── arsivle.ps1         Aşama taşıma, boş şablon açma ve bağlantı onarımı
         └── sablonlar/        Yeni aşama için boş PLAN/TASARIM/KARARLAR/GUNLUK
 ```
 
@@ -253,4 +262,4 @@ Kapanış commit'inin CI sonucu arşivlemeden sonra gelirse arşiv yeniden açı
 | `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini Git geçmişiyle karşılaştırır (tam geçmiş gerekir) |
 | `gorseller/akis.svg` | Akış görseli |
 
-Sürüm 0.3.8, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.
+Sürüm 0.4.0, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.

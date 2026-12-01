@@ -4,9 +4,9 @@ Bu dosya commit önerirken, commit, push, birleştirme veya dal silme yaparken v
 
 ## Commit
 
-1. İlgili doğrulamaları çalıştır.
+1. İlgili doğrulamaları ve `docs/kurallar/betikler/sablon-kontrol.ps1` kontrolünü çalıştır.
 2. Değişen dosya listesini ve Türkçe commit mesajını öner. Liste, kodla birlikte değişen hafıza belgelerini (`DURUM.md`, `PLAN.md`, `GUNLUK.md`, kararlar, `PROJE.md`) de içerir.
-3. Kullanıcı onayından sonra dosyaları tek tek ekle; `.gitignore` kapsamındaki dosya commit'e katılmaz.
+3. Kullanıcı onayından sonra yalnızca bu adımda değişen dosyaları tek tek ekle (`git add .` / `git add -A` kullanılmaz); `.gitignore` kapsamındaki dosya commit'e katılmaz.
 4. Türkçe mesajı proje dışındaki geçici bir klasörde (ör. `$env:TEMP`) BOM'suz UTF-8 dosyaya yaz, `git commit -F <dosya>` ile kullan ve commit sonrası geçici dosyayı sil (çalışma ağacında bırakma).
 5. Sonucu `git log --oneline -1` ve `git status --short` ile gözle; commit kimliğini bildir.
 

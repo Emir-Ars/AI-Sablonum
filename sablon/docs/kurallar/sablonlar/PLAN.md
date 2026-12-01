@@ -10,7 +10,7 @@
 - Kapsam sınırı: Henüz yok (ayrıntı "Amaç ve kapsam" ve "Kapsam dışı" bölümlerinde).
 - Bağlantılar: [TASARIM.md](TASARIM.md), [KARARLAR.md](KARARLAR.md), [GUNLUK.md](GUNLUK.md); araştırma belgeleri bu klasördeki `arastirma/` altında.
 
-Bu bölüm en fazla 15 satırdır; durum tablosu, tasarım, commit/CI kimliği ve test sayısı burada yazılmaz.
+Bu bölüm en fazla 15 satırdır (`sablon-kontrol.ps1` denetler); tasarım, commit/CI kimliği ve test sayısı burada yazılmaz.
 
 ## Aşama kuralları
 
@@ -32,8 +32,8 @@ Henüz yok.
 |---|---|---|---|---|---|---|
 
 - Durumlar: `Planlandı`, `Uygulanıyor`, `Doğrulama bekliyor`, `Doğrulandı`, `Karar bekliyor` (durum değişikliği uygulama izni değildir).
-- İnceleme: `Zorunlu` / `Hafif` / `Yok` ve kısa gerekçe (`docs/kurallar/INCELEME.md`). İlgili kaynaklar: yalnız adımın gereken belge/kod/test bağlantıları ve sonda `plan: K-xxx`.
-- Adım bölme ve "Doğrulandı" satırını kısaltma (~300 karakter) kuralları: `docs/kurallar/PLANLAMA.md`.
+- Kabul ölçütü: Her davranışsal adımda en az bir hata/sınır koşulu (`Eğer ... ise ...`) belirt.
+- İnceleme: `Zorunlu` / `Hafif` / `Yok` ve kısa gerekçe (`docs/kurallar/INCELEME.md`). Satırları baştan özlü yaz; tamamlanınca `Durum` = `Doğrulandı` yap ve `GUNLUK.md` kanıt bağlantısını ekle.
 
 ## Aşama kapanış ölçütleri
 
