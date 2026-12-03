@@ -36,7 +36,6 @@ Kullanıcı genel araştırma belgelerini `docs/arastirma/` altına koyar. Belge
 3. Plan şu kaynaklara göre yazılır: aşama araştırması, yol haritası, `docs/PROJE.md`, `docs/KARARLAR.md` (özellikle yürürlükteki kararlar ve **Elenen yaklaşımlar ve tuzaklar**) ile `docs/ACIK_KONULAR.md`. Aşama araştırması "Araştırma belgelerini değerlendirme" bölümüne göre sınanır. Bu aşamada "en geç" olan bekleyen kararlar kullanıcıya sunulur.
 4. Yol haritasının hâlâ geçerli olduğunu kontrol et; değişiklik gerekiyorsa öner, kendin değiştirme.
 5. Tasarım (`docs/aktif-asama/TASARIM.md`) ve alt adım tablosu (`docs/aktif-asama/PLAN.md`) yazılır. Alt adım tasarımları `### 1.1 — kısa ad` gibi ayrı Markdown başlığı alır; kalın yazı başlık yerine geçmez. Plan yazıldığında `docs/YOL_HARITASI.md` içindeki ilgili aşama durumu ve `PLAN.md` "Başlangıç" içindeki "Aşama durumu" `Planlanıyor` yapılır.
-6. Aşama büyüklüğünü kontrol et (aşağıdaki "Aşama büyüklüğü").
 
 ## Alt adımı planlama
 
@@ -53,10 +52,6 @@ Aşama planında kısa bir `3.1` satırı varsa "3.1'i planla" komutu o satırı
 6. Araç o anda yalnız sohbet içinde plan sunabiliyorsa teslimatı açıkça belirt ("Bu plan onaylandığında `3.1.1`, `3.1.2` … aktif plana kaydedilecek; kod uygulaması ayrı komutla başlayacak"). Hemen ardından gelen "uygula" / "Implement this plan" yalnız belge kaydını yetkilendirir, kod yazımını başlatmaz.
 7. Açık "3.1.1'i uygula" veya "3.1.1–3.1.2'yi uygula" komutuyla yeniden plan sunmadan uygulama ve doğrulamaya geç. Sonraki satıra kendiliğinden başlama.
 8. **Adım tamamlandığında:** Satır yeniden ~300 karaktere sıkıştırılmaz; baştan kısa yazıldığı için yalnızca `Durum` sütunu `Doğrulandı` yapılır ve `Doğrulama` veya `İlgili kaynaklar` hücresine `GUNLUK.md` doğrulama kaydı bağlantısı eklenir (commit/CI kimliği ve test sayısı yalnız `GUNLUK.md`'de kalır).
-
-## Aşama büyüklüğü
-
-Aşama yaklaşık 10 alt adımı aşıyorsa veya numaralar üç düzeyi (`1.2.1`) geçecekse aşamayı bölmeyi öner (gerekçesi ve bedeliyle; karar kullanıcıdadır).
 
 ## Tasarım bölümünü ayırma
 
