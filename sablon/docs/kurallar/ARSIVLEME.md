@@ -44,6 +44,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
    - `docs/PROJE.md`: yaklaşık 150 satırı geçiyorsa bileşenlere bölmeyi öner.
    - `AGENTS.md` ve `docs/kurallar/proje-*.md`: `docs/kurallar/betikler/sablon-kontrol.ps1` boyut uyarısı (`>16 KB` uyarı / `>22 KB` sınır) veriyorsa veya tekrar/çelişki varsa düzenleme öner.
    - `docs/arastirma/`: artık hiçbir kalan aşamayı ilgilendirmeyen belgeleri `docs/arsiv/00-hazirlik/` altına taşımayı öner.
+   - Kaynak kod: bu aşamada birden çok bağımsız sorumluluğu taşıyacak kadar büyüyen dosya veya biriken paralel tekrar varsa otomatik refactor yapma; bölme/sadeleştirme önerisini `docs/ACIK_KONULAR.md` dosyasına veya sonraki aşama adayına not et.
 
    Bu adımda yalnız durumu kesin olan bilgi taşınır/silinir; emin olunmayan her madde ve "öner" denen her düzenleme kullanıcıya sorulur.
 

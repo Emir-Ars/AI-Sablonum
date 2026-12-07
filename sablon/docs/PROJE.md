@@ -34,6 +34,12 @@ Kodda dağınık duran ve hiçbir zaman bozulmaması gereken iş/domain kurallar
 
 - Henüz yok.
 
+## Mimari sınırlar
+
+Katman ve modül izolasyon kuralları: hangi modül/katman hangisine bağımlı olamaz, saf iş mantığı ile yan etkili G/Ç (disk, ağ, veritabanı) nerede ayrılır ve bunu mekanik olarak ne korur (`import-linter`, ESLint sınır kuralı, ArchUnit vb.).
+
+- Henüz yok.
+
 ## Bilinen sınırlar
 
 Yok.

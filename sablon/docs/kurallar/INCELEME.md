@@ -26,6 +26,7 @@ Uygulama sırasında risk büyürse katmanı yükselt ve kullanıcıya bildir.
 - İnceleyene kapsam, kabul ölçütleri, ilgili diff, gerekli arayüzler ve kararları ver; bütün repoyu verme. Yazarın "çalışıyor" yorumunu verme.
 - İnceleyen salt okunurdur ve `AGENTS.md` §1 ile §5 sınırlarıyla çalışır; bu sınırlar görevle birlikte yazılır. Ağ, canlı sistem veya gerçek veri gerekiyorsa önce kullanıcıya sorulur.
 - Bulgu kanıt, somut karşı örnek veya tekrar adımı içermelidir. Kanıtsız bulgu doğrudan uygulanmaz.
+- Ortak arayüz veya modül sınırlarına dokunan değişiklikte bağımlılık yönü ihlali, başka modülün özel (`_`/private) yardımcısına sızma, ilgisiz sorumlulukların tek dosyada yığılması veya paralel mantık tekrarı olup olmadığına bak; kapsam dışındaysa düzeltme, öneri olarak bildir.
 - Doğrulanan bulguyu kapsam içindeyse düzelt; mümkünse bulguyu yakalayan bir test ekle. Yeniden inceleme yalnız önemli bir bulgunun düzeltmesinden sonra ve yalnız düzeltilen bölüm için yapılır; değişmemiş kod tekrar incelenmez. Kapsamı genişleten bulguda kullanıcıya danış.
 - `Zorunlu` katmanda kritik davranışın testi yalnızca mutlu yolu değil, **hatalı girdi veya bozulmuş koşulda testin gerçekten kırmızı olduğunu kanıtlayan kalıcı negatif/sınır testlerini** de içerir. Projede dilin kendi deterministik mutasyon test aracı varsa kullanılabilir; çalışma ağacında kodu elle bozup geri alma zorunlu ritüeli uygulanmaz.
 - Bulguları ve sonucu aşamanın `GUNLUK.md` dosyasına kısa yaz; çözülemeyenleri `AGENTS.md` §4 "Bilinen sınır" satırındaki yere ekle.

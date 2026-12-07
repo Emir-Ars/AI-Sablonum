@@ -23,11 +23,11 @@ Her iş aynı ağırlıkta planlama gerektirmez; kapsam ve riske göre şu üç 
 
 ## Mevcut projeye ilk giriş (Brownfield haritalama)
 
-Şablon sıfırdan değil, mevcut büyük bir kod tabanına kurulduysa ilk aşamayı planlamadan önce `docs/PROJE.md` dosyasını gerçek koda dayanarak doldur: giriş noktaları, klasör sorumlulukları, derleme/test komutları, kritik dış sözleşmeler, **alan değişmezleri (invariants)** ve `Son doğrulanan commit`. Tüm dosyaları tek tek özetleyen genel geçer metin yığma; yalnız ajanın koddan hızlıca çıkaramayacağı sınırları ve gerçek test komutlarını yaz.
+Şablon sıfırdan değil, mevcut büyük bir kod tabanına kurulduysa ilk aşamayı planlamadan önce `docs/PROJE.md` dosyasını gerçek koda dayanarak doldur: giriş noktaları, klasör sorumlulukları, derleme/test komutları, kritik dış sözleşmeler, **alan değişmezleri (invariants)**, **mimari sınırlar** ve `Son doğrulanan commit`. Tüm dosyaları tek tek özetleyen genel geçer metin yığma; yalnız ajanın koddan hızlıca çıkaramayacağı sınırları ve gerçek test komutlarını yaz.
 
 ## Yol haritası
 
-Kullanıcı genel araştırma belgelerini `docs/arastirma/` altına koyar. Belgeler önce "Araştırma belgelerini değerlendirme" bölümüne göre sınanır. `docs/YOL_HARITASI.md` bunlardan hazırlanır: yalnız ana aşamalar ve her birinin 1–2 cümlelik amacı. Aşama ayrıntısı yol haritasına yazılmaz; değişiklik kuralı o dosyanın başındadır.
+Kullanıcı genel araştırma belgelerini `docs/arastirma/` altına koyar. Belgeler önce "Araştırma belgelerini değerlendirme" bölümüne göre sınanır. `docs/YOL_HARITASI.md` bunlardan hazırlanır: yalnız ana aşamalar ve her birinin 1–2 cümlelik amacı. Aşama ayrıntısı yol haritasına yazılmaz; değişiklik kuralı o dosyanın başındadır. Yeni projede ilk aşama, dilin ekosistemine uygun otomatik yapısal kalite kapılarını (biçimlendirici, linter, karmaşıklık uyarısı, modül bağımlılık kuralı) mekanik olarak kurmayı içerir; yalnız metinde kalan kurallar zamanla aşınır.
 
 ## Aşama planı
 
