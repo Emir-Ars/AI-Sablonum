@@ -938,16 +938,18 @@ try {
         $arsivScript = Join-Path $arcTarget 'docs\kurallar\betikler\arsivle.ps1'
         $kontrolScript = Join-Path $arcTarget 'docs\kurallar\betikler\sablon-kontrol.ps1'
 
-        # (a) Tamamlanmamış adım varken reddeder
+        # (a) Tamamlanmamış adım varken reddeder; Taslak durumu sablon-kontrol'den geçer ama arşivlemeden döner
         $planPath = Join-Path $arcTarget 'docs\aktif-asama\PLAN.md'
         $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
-        $planOpen = $planText.Replace("| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|", "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|`n| 1.1 | Kurulum | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Planlandı |")
+        $planOpen = $planText.Replace("| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|", "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|`n| 1.1 | Kurulum | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Planlandı |`n| 1.2 | Taslak adim | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Taslak |")
         Write-TextNoBom $planPath $planOpen
+        $rDraftCheck = Invoke-ChildScript $kontrolScript @()
+        Assert-True ($rDraftCheck.Code -eq 0 -and $rDraftCheck.Out -match 'HATA=0') ('Taslak durumu sablon-kontrol tarafından reddedildi: ' + $rDraftCheck.Out)
         $rOpen = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
-        Assert-True ($rOpen.Code -eq 1 -and $rOpen.Err -match 'Tamamlanmamış alt adımlar') ('Açık adımda durmadı: ' + $rOpen.Err)
+        Assert-True ($rOpen.Code -eq 1 -and $rOpen.Err -match 'Tamamlanmamış alt adımlar' -and $rOpen.Err -match '1\.2 \(Taslak\)') ('Açık veya Taslak adımda durmadı: ' + $rOpen.Err)
 
         # (b) Doğrulandı ama OZET.md yokken reddeder
-        $planDone = $planOpen.Replace('| Planlandı |', '| Doğrulandı |')
+        $planDone = $planOpen.Replace('| Planlandı |', '| Doğrulandı |').Replace('| Taslak |', '| Doğrulandı |')
         Write-TextNoBom $planPath $planDone
         $rNoOzet = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
         Assert-True ($rNoOzet.Code -eq 1 -and $rNoOzet.Err -match 'OZET\.md yok') ('Eksik OZET.md reddedilmedi: ' + $rNoOzet.Err)

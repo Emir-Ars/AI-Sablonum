@@ -31,7 +31,7 @@ Henüz yok.
 | No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |
 |---|---|---|---|---|---|---|
 
-- Durumlar: `Planlandı`, `Uygulanıyor`, `Doğrulama bekliyor`, `Doğrulandı`, `Karar bekliyor` (durum değişikliği uygulama izni değildir).
+- Durumlar: `Taslak`, `Planlandı`, `Uygulanıyor`, `Doğrulama bekliyor`, `Doğrulandı`, `Karar bekliyor` (`Taslak`: aşama taslağı, alt planlama bekliyor; `Planlandı`: ayrıntılandırıldı; durum değişikliği uygulama izni değildir).
 - Kabul ölçütü: Her davranışsal adımda en az bir hata/sınır koşulu (`Eğer ... ise ...`) belirt.
 - İnceleme: `Zorunlu` / `Hafif` / `Yok` ve kısa gerekçe (`docs/kurallar/INCELEME.md`). Satırları baştan özlü yaz; tamamlanınca `Durum` = `Doğrulandı` yap ve `GUNLUK.md` kanıt bağlantısını ekle.
 

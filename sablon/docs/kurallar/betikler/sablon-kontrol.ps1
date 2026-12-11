@@ -298,7 +298,7 @@ try {
         $planText = $mdCache['docs/aktif-asama/PLAN.md']
         $stepsSec = Get-SectionContent $planText '## Alt adımlar'
         $planRows = Get-TableRows $stepsSec
-        $validStatuses = @('Planlandı', 'Uygulanıyor', 'Doğrulama bekliyor', 'Doğrulandı', 'Karar bekliyor')
+        $validStatuses = @('Taslak', 'Planlandı', 'Uygulanıyor', 'Doğrulama bekliyor', 'Doğrulandı', 'Karar bekliyor')
         $seenSteps = @{}
         $tasarimProse = if ($mdCache.ContainsKey('docs/aktif-asama/TASARIM.md')) { Strip-MarkdownCode $mdCache['docs/aktif-asama/TASARIM.md'] } else { '' }
 
