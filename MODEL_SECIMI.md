@@ -28,6 +28,21 @@ Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komut
 
 > *Çapraz ikinci göz (`INCELEME.md`):* `Zorunlu` katmanda **Opus 5.5 ↔ GPT-6.2 Astra** birbirini çapraz kontrol eder — **Claude Opus 5.5 (`Max` — 95)** veya **GPT-6.2 Astra (`High` — 93, `$2,17`)**; `Hafif` adımlarda **GPT-6.2 Sol (`High` — 91, `$0,69`)**. Özellikle **`GPT-6.2 Astra (Xhigh, Codex)` yazar → `Claude Opus 5.5 (Max)` ikinci göz inceler** çifti, Astra'nın engel gizleme riskini Opus'un `%83,8` bug yakalama (Recall) gücüyle büyük ölçüde azaltır; test sonucunu yine terminal çıktısından doğrulayın.
 
+### Kopyala-Yapıştır İkinci Göz İnceleme İstemi (`INCELEME.md`)
+
+Alt aşama dalında kod yazımı bitip testler terminalde doğrulandıktan sonra, **dal `main`'e birleştirilmeden / push edilmeden önce** ayrı bir ikinci göz oturumunda (ör. `Claude Opus 5.5` — `Zorunlu` katmanda `Max`, `Hafif`'te `Xhigh` veya `GPT-6.2 Sol High`) kullanılır. Yerel dal akışında PR açılmadığı için `/code-review` eklentisi yerine bu doğrudan istem tercih edilir; `PLAN.md` kabul ölçütüne ve `TASARIM.md` / `PROJE.md` sözleşmelerine göre bakar, fazladan alt-ajan kotası yakmaz.
+
+```text
+Salt okunur bağımsız inceleme yap (`docs/kurallar/INCELEME.md` ve `AGENTS.md` §1, §5 sınırlarıyla). Hiçbir dosyayı değiştirme; Git yazma, ağ veya canlı sistem işlemi yapma.
+
+- Kapsam: Yalnız `[ADIM NO]` alt adımı (ör. `1.1.1`). Commit edilmemiş değişiklik varsa `git diff`, dalda commit'lendiyse `git diff main...HEAD` çıktısını ve yalnız değişen dosyalar ile bunların doğrudan arayüz/çağıranlarını incele; tüm repoyu tarama.
+- Bağlam: Yalnız `docs/aktif-asama/PLAN.md` (aşama kuralları ve ilgili adımın kabul ölçütü/inceleme katmanı), `docs/aktif-asama/TASARIM.md` (ilgili adım başlığı), `docs/PROJE.md` (ilgili sözleşmeler/değişmezler) ve `docs/KARARLAR.md` dizinini (elenen yaklaşımlar) oku. Yazar ajanın "çalışıyor / doğrulandı" yorumlarını kanıt sayma.
+- Ne ara: Gerçek bug, sessiz yanlış sonuç, veri kaybı/güvenlik/gizli bilgi riski, kabul ölçütü veya sözleşme/değişmez ihlali, ortak arayüz/modül sınırı sızıntısı ve eksik negatif/sınır testi (`Zorunlu` katmanda hatalı girdi/koşulda gerçekten kırmızı yanan test var mı?).
+- Çıktı (Türkçe): Yalnız dosya + satır ve somut karşı örnek/tekrar adımı içeren kanıtlı bulguları `Kritik` / `Orta` / `Öneri (kapsam dışı)` sırasıyla listele; stil gürültüsü veya kanıtsız şüphe yazma. Önemli bulgu yoksa açıkça "Önemli bulgu yok" de ve hangi risk/sınırları kontrol ettiğini 2–3 maddede özetle.
+```
+
+> *Not:* `Zorunlu` katmanda **kod öncesi tasarım incelemesi** için aynı istemde `git diff` yerine yalnız `TASARIM.md` ilgili adım başlığı ile `PLAN.md` satırını verin; `Yok` katmanı için ikinci göz oturumu açmayın.
+
 ---
 
 ## 1. Neden Bu Benchmarklar Seçildi? (Ölçüt Sözlüğü)
