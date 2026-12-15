@@ -3,7 +3,7 @@
 > **Kullanım Notu:** Bu belge **yalnızca insan kullanıcı** için hazırlanmış bir referans rehberidir. Hedef projelere dağıtılmaz (`surum.json` dışındadır), şablon kural belgelerinde adı geçmez ve yapay zekâ ajanlarının bu dosyayı okuması gerekmez.
 
 **Son güncelleme:** 4 Aralık 2026 *(Benchmark skorları: 30 Kasım 2026 · kaynak kontrolü: 4 Aralık 2026)*  
-**Kapsam:** Tüm yazılım projelerinde ortak geçerli olan **Katman 1 (çekirdek)** otonom yazılım mühendisliği + `AI-Sablonum` (v0.4.0) disiplin ölçütleri ve 8 frontier modelin üç bağımsız araştırma hattıyla çapraz doğrulanmış kesin skorları.
+**Kapsam:** Tüm yazılım projelerinde ortak geçerli olan **Katman 1 (çekirdek)** otonom yazılım mühendisliği + `AI-Sablonum` (v0.4.1) disiplin ölçütleri ve 8 frontier modelin üç bağımsız araştırma hattıyla çapraz doğrulanmış kesin skorları.
 
 > **Metodoloji İlkesi:**
 > - Eski/doygun ölçütler (`HumanEval`, `SWE-bench Verified`, `IFEval`, `MATH-500`, `ARC-Challenge`), Haziran 2026'da doygunluk nedeniyle AA Index v5'ten çıkarılan **`IFBench`** ve yazılım geliştirme için doğrudan sinyali düşük saf matematik ölçütleri (`FrontierMath T4`, `Riemann`) ana tabloya alınmamıştır.
@@ -33,15 +33,15 @@ Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komut
 Alt aşama dalında kod yazımı bitip testler terminalde doğrulandıktan sonra, **dal `main`'e birleştirilmeden / push edilmeden önce** ayrı bir ikinci göz oturumunda (ör. `Claude Opus 5.5` — `Zorunlu` katmanda `Max`, `Hafif`'te `Xhigh` veya `GPT-6.2 Sol High`) kullanılır. Yerel dal akışında PR açılmadığı için `/code-review` eklentisi yerine bu doğrudan istem tercih edilir; `PLAN.md` kabul ölçütüne ve `TASARIM.md` / `PROJE.md` sözleşmelerine göre bakar, fazladan alt-ajan kotası yakmaz.
 
 ```text
-Salt okunur bağımsız inceleme yap (`docs/kurallar/INCELEME.md` ve `AGENTS.md` §1, §5 sınırlarıyla). Hiçbir dosyayı değiştirme; Git yazma, ağ veya canlı sistem işlemi yapma.
+Salt okunur bağımsız inceleme yap (`docs/kurallar/INCELEME.md` ve `AGENTS.md` §1, §5 sınırlarıyla). Hiçbir dosyayı değiştirme; Git yazma, ağ veya canlı sistem işlemi yapma. `docs/aktif-asama/GUNLUK.md`, `docs/DURUM.md` ve yazar notlarını okuma.
 
-- Kapsam: Yalnız `[ADIM NO]` alt adımı (ör. `1.1.1`). Commit edilmemiş değişiklik varsa `git diff`, dalda commit'lendiyse `git diff main...HEAD` çıktısını ve yalnız değişen dosyalar ile bunların doğrudan arayüz/çağıranlarını incele; tüm repoyu tarama.
-- Bağlam: Yalnız `docs/aktif-asama/PLAN.md` (aşama kuralları ve ilgili adımın kabul ölçütü/inceleme katmanı), `docs/aktif-asama/TASARIM.md` (ilgili adım başlığı), `docs/PROJE.md` (ilgili sözleşmeler/değişmezler) ve `docs/KARARLAR.md` dizinini (elenen yaklaşımlar) oku. Yazar ajanın "çalışıyor / doğrulandı" yorumlarını kanıt sayma.
+- Kapsam: Yalnız `[ADIM NO]` alt adımı (ör. `1.1.1`). Commit edilmemiş değişiklik varsa `git diff -- <kod/test yolları>`, dalda commit'lendiyse `git diff main...HEAD -- <kod/test yolları>` çıktısını (belge dosyalarını diff'te tekrar çekme) ve yalnız değişen dosyalar ile verilen fonksiyon + satır aralığındaki (`dosya:baslangic-bitis`) arayüz/çağıranları incele; değişmemiş dosyaları baştan sona okuma, birbirinden bağımsız okumaları aynı adımda topla.
+- Bağlam: Yalnız `docs/aktif-asama/PLAN.md` (ilgili adım satırı), `docs/aktif-asama/TASARIM.md` (ilgili adım başlığı veya ayrılmış tasarım dosyası), `docs/PROJE.md` (ilgili sözleşmeler/değişmezler) ve `docs/KARARLAR.md` dizinini bir kez oku. Yazar ajanın "çalışıyor / doğrulandı" yorumlarını kanıt sayma.
 - Ne ara: Gerçek bug, sessiz yanlış sonuç, veri kaybı/güvenlik/gizli bilgi riski, kabul ölçütü veya sözleşme/değişmez ihlali, ortak arayüz/modül sınırı sızıntısı ve eksik negatif/sınır testi (`Zorunlu` katmanda hatalı girdi/koşulda gerçekten kırmızı yanan test var mı?).
 - Çıktı (Türkçe): Yalnız dosya + satır ve somut karşı örnek/tekrar adımı içeren kanıtlı bulguları `Kritik` / `Orta` / `Öneri (kapsam dışı)` sırasıyla listele; stil gürültüsü veya kanıtsız şüphe yazma. Önemli bulgu yoksa açıkça "Önemli bulgu yok" de ve hangi risk/sınırları kontrol ettiğini 2–3 maddede özetle.
 ```
 
-> *Not:* `Zorunlu` katmanda **kod öncesi tasarım incelemesi** için aynı istemde `git diff` yerine yalnız `TASARIM.md` ilgili adım başlığı ile `PLAN.md` satırını verin; `Yok` katmanı için ikinci göz oturumu açmayın.
+> *Not:* `Zorunlu` katmanda **kod öncesi tasarım incelemesi** (kod başka bir araç veya ajanla yazılacaksa iş devredilmeden önce) için `git diff` yerine yalnız `TASARIM.md` ilgili adım başlığı ile `PLAN.md` satırını verin. **Tekrar inceleme** için tam diff yerine yalnız bulguyu, düzeltme fark parçasını, bulguyu yakalayan testi ve gereken arayüz satır aralığını verin; eklenen yeni kapsamı "yeni kod, tam inceleme" olarak ayırın (`~15` araç çağrısı sınırı). `Yok` katmanı için ikinci göz oturumu açmayın.
 
 ---
 

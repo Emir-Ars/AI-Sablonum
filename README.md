@@ -156,6 +156,10 @@ v0.4.0 ile şablon iki ana eksende sadeleştirilip deterministik doğrulamayla g
 - **Kırılgan manuel ritüellerin temizlenmesi ve yeni desenler:** `INCELEME.md` elle geçici kod bozma+hash ritüeli kaldırılıp yerine kalıcı negatif/sınır testleri getirildi; `PLAN.md` ~300 karakter satır kısaltma, manuel `plan: K-xxx` ve sabit 3 günlük kaydı kotası kaldırıldı. `PLANLAMA.md`'ye 3 kademeli iş seçici (Triage), EARS hata/sınır kabul ölçütü, brownfield haritalama ve çoklu dosya refactor güvenliği; `TASARIM.md`'ye "Dokunulmayacak değişmezler"; `KARARLAR.md`'ye "Elenen yaklaşımlar ve tuzaklar"; `PROJE.md`'ye `Son doğrulanan commit` ve "Alan değişmezleri"; `AGENTS.md`'ye hibrit 2–3 kanıtlı hata tırmanma sigortası ile geri alınabilir yerel ayrıntıda ilerleme dengesi eklendi.
 - **Dolu projelerde güncelleme:** `guncelle.ps1 -Uygula` mevcut projelere `docs/kurallar/betikler/` betiklerini otomatik ekler, `AGENTS.md` ortak kısmını yeni kısa sürüme yenilerken `Projeye özel kurallar` ve dolu hafıza belgelerini korur.
 
+v0.4.1 ile bağımsız inceleme istemleri ve tekrar inceleme disiplini sıkılaştırıldı:
+- `docs/kurallar/INCELEME.md` içine bağımsız inceleme istemini dar tutma (model, effort ve katmanı düşürmeden arayüz ve çağıranların fonksiyon + satır aralığıyla verilmesi, değişmemiş dosyaların baştan sona okunmaması, bağımsız okumaların aynı adımda toplanması, şartnamenin bir kez verilip diff içinde yinelenmemesi), bağımsızlık sınırı (`GUNLUK.md`, `DURUM.md` ve yazar notlarının okunmaması), tekrar inceleme disiplini (yalnız bulgu, mesaja yapıştırılan düzeltme farkı ve test; değişmemiş modül incelemesi, belge tutarlılığı denetimi ve üretilmiş veri veya çıktı dosyası karşılaştırmasının ana ajanda kalması; yeni kapsamın "yeni kod, tam inceleme" diye ayrılması; yaklaşık 15 araç çağrısı sınırı) ve başka bir araç veya ajanla yazılacak kodda `Zorunlu` tasarım incelemesinin iş devredilmeden önce yapılması eklendi.
+- Dolu projelerde `guncelle.ps1 -Uygula` değiştirilmemiş `docs/kurallar/INCELEME.md` dosyasını otomatik yeniler.
+
 ## Kurulan dosyalar
 
 ```text
@@ -262,4 +266,4 @@ Kapanış commit'inin CI sonucu arşivlemeden sonra gelirse arşiv yeniden açı
 | `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini Git geçmişiyle karşılaştırır (tam geçmiş gerekir) |
 | `gorseller/akis.svg` | Akış görseli |
 
-Sürüm 0.4.0, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.
+Sürüm 0.4.1, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.

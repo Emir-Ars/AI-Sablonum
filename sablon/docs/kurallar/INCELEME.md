@@ -23,11 +23,18 @@ Uygulama sırasında risk büyürse katmanı yükselt ve kullanıcıya bildir.
 
 ## Nasıl yapılır
 
-- İnceleyene kapsam, kabul ölçütleri, ilgili diff, gerekli arayüzler ve kararları ver; bütün repoyu verme. Yazarın "çalışıyor" yorumunu verme.
+- `Zorunlu` katmanda tasarım incelemesi kod yazılmadan önce yapılır; kod başka bir araç veya ajanla yazılacaksa bu tasarım incelemesi iş devredilmeden önce tamamlanır.
+- İnceleme alt ajanına giden mesaj dar tutulur (bu daraltma inceleyen model, effort ve katmanı etkilemez): kapsam, kabul ölçütleri, ilgili diff, gerekli arayüzler ve kararlar verilir; bütün repo verilmez.
+  - Arayüzler ve çağıranlar fonksiyon adı ve satır aralığıyla verilir (ör. `src/modul.py:40-120`). İncelenen yeni veya değişen kod dışındaki dosyalar baştan sona okunmaz; inceleyen gerekirse ek aralık okur ve birbirinden bağımsız okumaları aynı adımda toplar.
+  - Şartname (`TASARIM.md` adım bölümü veya ayrılmış tasarım dosyası ile `PLAN.md` satırı) mesajda bir kez, satır aralığıyla verilir; aynı belge diff içinde ikinci kez çekilmez.
+  - Yazarın "çalışıyor" yorumu verilmez; inceleyen `GUNLUK.md`, `DURUM.md` ve yazar notlarını okumaz (bu kısıt göreve açıkça yazılır).
 - İnceleyen salt okunurdur ve `AGENTS.md` §1 ile §5 sınırlarıyla çalışır; bu sınırlar görevle birlikte yazılır. Ağ, canlı sistem veya gerçek veri gerekiyorsa önce kullanıcıya sorulur.
 - Bulgu kanıt, somut karşı örnek veya tekrar adımı içermelidir. Kanıtsız bulgu doğrudan uygulanmaz.
 - Ortak arayüz veya modül sınırlarına dokunan değişiklikte bağımlılık yönü ihlali, başka modülün özel (`_`/private) yardımcısına sızma, ilgisiz sorumlulukların tek dosyada yığılması veya paralel mantık tekrarı olup olmadığına bak; kapsam dışındaysa düzeltme, öneri olarak bildir.
-- Doğrulanan bulguyu kapsam içindeyse düzelt; mümkünse bulguyu yakalayan bir test ekle. Yeniden inceleme yalnız önemli bir bulgunun düzeltmesinden sonra ve yalnız düzeltilen bölüm için yapılır; değişmemiş kod tekrar incelenmez. Kapsamı genişleten bulguda kullanıcıya danış.
+- Doğrulanan bulguyu kapsam içindeyse düzelt; mümkünse bulguyu yakalayan bir test ekle. Kapsamı genişleten bulguda kullanıcıya danış. Yeniden inceleme yalnız önemli bir bulgunun düzeltmesinden sonra ve yalnız düzeltilen bölüm için yapılır; değişmemiş kod tekrar incelenmez:
+  - Tekrar inceleme mesajında yalnız bulgu, düzeltmenin fark parçası (mesaja yapıştırılır) ve bulguyu yakalayan test verilir; gereken arayüz ya da çağıran satır aralığıyla gösterilir. Değişmemiş modül incelemesi, belge tutarlılığı denetimi ve üretilmiş veri ya da çıktı dosyalarının karşılaştırılması istenmez; bunlar ana ajanın işidir.
+  - İncelemeden sonra eklenen yeni kapsam tekrar incelemeye karıştırılmaz; ayrı başlıkta "yeni kod, tam inceleme" olarak verilir.
+  - Tekrar inceleme yaklaşık 15 araç çağrısıyla sınırlıdır. Bu sınır aşılacaksa inceleyen durur ve neyi göremediğini yazar; görülmeyen kısım incelenmiş sayılmaz.
 - `Zorunlu` katmanda kritik davranışın testi yalnızca mutlu yolu değil, **hatalı girdi veya bozulmuş koşulda testin gerçekten kırmızı olduğunu kanıtlayan kalıcı negatif/sınır testlerini** de içerir. Projede dilin kendi deterministik mutasyon test aracı varsa kullanılabilir; çalışma ağacında kodu elle bozup geri alma zorunlu ritüeli uygulanmaz.
 - Bulguları ve sonucu aşamanın `GUNLUK.md` dosyasına kısa yaz; çözülemeyenleri `AGENTS.md` §4 "Bilinen sınır" satırındaki yere ekle.
 - Araç alt ajanı desteklemiyorsa veya inceleme yapılamadıysa bunu kullanıcıya söyle ve günlüğe "Çalıştırılamayan" olarak yaz. Kendi kontrolünü bağımsız inceleme gibi sunma. `Zorunlu` inceleme yapılamadıysa adım "Doğrulandı" sayılmaz.
