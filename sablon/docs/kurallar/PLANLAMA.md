@@ -14,11 +14,12 @@ Her iş aynı ağırlıkta planlama gerektirmez; kapsam ve riske göre şu üç 
 
 ## Araştırma belgelerini değerlendirme
 
-`docs/arastirma/` ve `docs/aktif-asama/arastirma/` içindeki belgeler bağlayıcı karar değil, eleştirel değerlendirilecek bilgi girdisidir (`AGENTS.md` §1.8). Yol haritası ve aşama planı hazırlanırken bu belgeleri körü körüne plana aktarma; mevcut kod, `docs/PROJE.md`, yürürlükteki kararlar (`docs/KARARLAR.md`) ve proje amacı karşısında sına:
+`docs/arastirma/` ve `docs/aktif-asama/arastirma/` içindeki belgeler bağlayıcı karar değil, eleştirel değerlendirilecek bilgi girdisidir (`AGENTS.md` §1.8). Yol haritası ve aşama planı hazırlanırken bu belgeleri körü körüne plana aktarma; sınamayı **çift yönlü** yap — araştırmayı mevcut kod, `docs/PROJE.md`, yürürlükteki kararlar (`docs/KARARLAR.md`) ve proje amacı karşısında sınadığın gibi, eski kararları, mevcut kodu ve yol haritası zamanlamasını da yeni bulgulara ve güncel varsayımlara karşı sına:
 
 - Mevcut mimariyle veya geçerli kararlarla çelişen, gereksiz karmaşıklık yaratan, projeye uymayan varsayım taşıyan ya da yerine daha yalın ve sağlam bir alternatif bulunan noktaları açıkça belirt.
-- Her eleştiride sorunu, dayandığı kanıtı (kod, sözleşme, karar), gerekçeli önerini ve başlıca bedelini kısaca sun; eşdeğer tercih farkları için gereksiz tartışma açma.
-- Kullanıcı onayı olmadan yol haritasını, yürürlükteki kararları veya araştırmadaki yönelimi kendiliğinden değiştirme; çelişkili veya kritik noktaları planı kesinleştirmeden önce kullanıcıya sor.
+- **Statüko yanlılığından kaçın:** Bir kararın kayıtlı olması (`K-xxx`), kodun zaten yazılmış olması veya işin yol haritasında başka bir aşamaya konmuş olması tek başına "değiştirmeme" gerekçesi değildir. Mevcut düzeni koruma önerisi de tıpkı değişiklik önerisi gibi dayandığı varsayımın hâlâ geçerli olduğu kanıtlanarak savunulur. Özellikle `docs/ACIK_KONULAR.md` içinde doğrulamaya bırakılan noktalarda, yeni kanıt eski varsayımı zayıflattığında veya henüz geri dönülmez sonuç/bağımlılık oluşmamışken değiştirme seçeneğini gizleme; koruma ve değiştirme seçeneklerini bedeliyle adilce sun.
+- Her eleştiride sorunu, dayandığı kanıtı (kod, sözleşme, karar veya yeni doğrulama), gerekçeli önerini ve başlıca bedelini kısaca sun; eşdeğer tercih farkları için gereksiz tartışma açma.
+- Kullanıcı onayı olmadan yol haritasını, yürürlükteki kararları veya araştırmadaki yönelimi kendiliğinden değiştirme; bu yasak değişiklik önermeyi engellemez — çelişkili veya kritik noktaları planı kesinleştirmeden önce kullanıcıya sor.
 - Kullanıcının araştırmadan farklı seçtiği yaklaşımı `docs/KARARLAR.md` (veya aşama içi ise `docs/aktif-asama/KARARLAR.md`) dosyasına kaydet; aşama planlamasında farkı `docs/aktif-asama/TASARIM.md` "Yol haritasından ve araştırmadan farklar" bölümüne işle.
 
 ## Mevcut projeye ilk giriş (Brownfield haritalama)
@@ -34,7 +35,7 @@ Kullanıcı genel araştırma belgelerini `docs/arastirma/` altına koyar. Belge
 1. Kullanıcı aşamanın araştırma belgelerini `docs/aktif-asama/arastirma/` altına koyar.
 2. `arastirma/` içinde `BENIOKU.md` dışında belge yoksa planı hemen yazma: koddan ve proje belgelerinden çıkardığın bilgiyi ve eksik kalanı birkaç satırla özetle, tek soru sor: "Araştırma belgesi eklenecek mi, yoksa bu bilgiyle plan yazayım mı?" Kullanıcı onaylarsa planı yaz ve `TASARIM.md` içinde "Araştırma belgesi yok; kaynak: kod ve proje belgeleri" diye belirt.
 3. Plan şu kaynaklara göre yazılır: aşama araştırması, yol haritası, `docs/PROJE.md`, `docs/KARARLAR.md` (özellikle yürürlükteki kararlar ve **Elenen yaklaşımlar ve tuzaklar**) ile `docs/ACIK_KONULAR.md`. Aşama araştırması "Araştırma belgelerini değerlendirme" bölümüne göre sınanır. Bu aşamada "en geç" olan bekleyen kararlar kullanıcıya sunulur.
-4. Yol haritasının hâlâ geçerli olduğunu kontrol et; değişiklik gerekiyorsa öner, kendin değiştirme.
+4. Yol haritasının (aşama sırası ve karar zamanlaması dahil) ve ilgili eski kararların varsayımlarının hâlâ geçerli olduğunu kontrol et; değişiklik gerekiyorsa öner, kendin değiştirme.
 5. Tasarım (`docs/aktif-asama/TASARIM.md`) ve alt adım tablosu (`docs/aktif-asama/PLAN.md`) yazılır. Alt adım tasarımları `### 1.1 — kısa ad` gibi ayrı Markdown başlığı alır; kalın yazı başlık yerine geçmez. İleride alt adım planlamasıyla ayrıntılandırılacak ana satırlar `Taslak` durumunda açılır (aşama planı sırasında `TASARIM.md` ayrıntısı ve sözleşmeleri zaten tam yazılan küçük adımlar doğrudan `Planlandı` açılabilir). Plan yazıldığında `docs/YOL_HARITASI.md` içindeki ilgili aşama durumu ve `PLAN.md` "Başlangıç" içindeki "Aşama durumu" `Planlanıyor` yapılır.
 
 ## Alt adımı planlama

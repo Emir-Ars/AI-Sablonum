@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "version": "0.4.1",
+  "version": "0.4.2",
   "packageStatus": "development",
   "minimumPowerShellVersion": "5.1",
   "copyFiles": [
@@ -130,6 +130,7 @@
     "3d052a0c64cdb2f9e92037655ca3b6c79f93e46ae6865ffb3d14b86354bc7ad4",
     "5e91d920faa9ec60215e4037221943f67abff04f71054647808229068d1137f8",
     "0fbf67ae7274c93492ac5fd308bb0ba962c272a0b3c4e7a91c76e6596c00a5cf",
-    "048c01d8ab24446636aac7ab1fe5c242950d1af79dac577d68c8694133d7735c"
+    "048c01d8ab24446636aac7ab1fe5c242950d1af79dac577d68c8694133d7735c",
+    "87a382179e3cb4a967e93290c2af4a989eb3c9026a275af42f00ffff7e08fee8"
   ]
 }

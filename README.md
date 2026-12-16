@@ -160,6 +160,11 @@ v0.4.1 ile bağımsız inceleme istemleri ve tekrar inceleme disiplini sıkıla�
 - `docs/kurallar/INCELEME.md` içine bağımsız inceleme istemini dar tutma (model, effort ve katmanı düşürmeden arayüz ve çağıranların fonksiyon + satır aralığıyla verilmesi, değişmemiş dosyaların baştan sona okunmaması, bağımsız okumaların aynı adımda toplanması, şartnamenin bir kez verilip diff içinde yinelenmemesi), bağımsızlık sınırı (`GUNLUK.md`, `DURUM.md` ve yazar notlarının okunmaması), tekrar inceleme disiplini (yalnız bulgu, mesaja yapıştırılan düzeltme farkı ve test; değişmemiş modül incelemesi, belge tutarlılığı denetimi ve üretilmiş veri veya çıktı dosyası karşılaştırmasının ana ajanda kalması; yeni kapsamın "yeni kod, tam inceleme" diye ayrılması; yaklaşık 15 araç çağrısı sınırı) ve başka bir araç veya ajanla yazılacak kodda `Zorunlu` tasarım incelemesinin iş devredilmeden önce yapılması eklendi.
 - Dolu projelerde `guncelle.ps1 -Uygula` değiştirilmemiş `docs/kurallar/INCELEME.md` dosyasını otomatik yeniler.
 
+v0.4.2 ile karar önerilerinde ve araştırma değerlendirmesinde statüko yanlılığına karşı çift yönlü sınama eklendi:
+- `AGENTS.md` §5'e "eski karar/kod/yol haritası böyle" ifadesinin tek başına gerekçe olmadığı ve yeni kanıt ya da düşük değiştirme maliyeti eski varsayımı zayıflattığında değiştirme seçeneğinin de bedeliyle adilce sunulması kuralı eklendi.
+- `docs/kurallar/PLANLAMA.md` içinde araştırma değerlendirmesi ve aşama planlaması çift yönlü hâle getirildi: yeni araştırma mevcut kararlara karşı sınandığı gibi eski kararlar (`K-xxx`), mevcut kod ve yol haritası zamanlaması da yeni bulgulara karşı sınanır; onaysız değiştirme yasağının değişiklik önermeyi engellemediği açıklandı.
+- Dolu projelerde `guncelle.ps1 -Uygula` `AGENTS.md` ortak kısmını (`Projeye özel kurallar` korunarak) ve değiştirilmemiş `docs/kurallar/PLANLAMA.md` dosyasını otomatik yeniler.
+
 ## Kurulan dosyalar
 
 ```text
@@ -266,4 +271,4 @@ Kapanış commit'inin CI sonucu arşivlemeden sonra gelirse arşiv yeniden açı
 | `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini Git geçmişiyle karşılaştırır (tam geçmiş gerekir) |
 | `gorseller/akis.svg` | Akış görseli |
 
-Sürüm 0.4.1, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.
+Sürüm 0.4.2, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.

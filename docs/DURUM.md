@@ -1,18 +1,18 @@
 # Durum
 
-- Son güncelleme: 2026-12-15 15:46 +03:00
-- Sürüm: v0.4.1 (geliştirme).
-- Güncel çalışma: `v0.4.1` bağımsız inceleme (`sablon/docs/kurallar/INCELEME.md`) ve `MODEL_SECIMI.md` ikinci göz istemi güncellendi; doğrulama tamamlandı, kullanıcı commit/push onayı bekleniyor.
+- Son güncelleme: 2026-12-16 16:21 +03:00
+- Sürüm: v0.4.2 (geliştirme).
+- Güncel çalışma: `v0.4.2` statüko yanlılığına karşı çift yönlü sınama ve karar gerekçesi kuralları (`genel/KURALLAR.md`, `sablon/docs/kurallar/PLANLAMA.md`) eklendi; doğrulama tamamlandı, kullanıcı commit/push onayı bekleniyor.
 
 ## Son yapılan
 
-- `v0.4.1`: `sablon/docs/kurallar/INCELEME.md` içine dar istem (arayüz/çağıran satır aralığı, değişmemiş dosyayı baştan sona okumama, bağımsız okumaları aynı adımda toplama, şartnameyi tek kez verme), bağımsızlık sınırı (`GUNLUK.md`/`DURUM.md`/yazar notları yasağı), tekrar inceleme kuralları (yapıştırılmış fark parçası, yeni kapsamı ayırma, yaklaşık 15 araç çağrısı sınırı) ve başka araç/ajanla yazılacak kodda devir öncesi `Zorunlu` tasarım incelemesi eklendi; `surum.json` (`0.4.1`), `README.md` ve `MODEL_SECIMI.md` ikinci göz istemi güncellendi.
-- `v0.4.0` ve sonrası (`9d2bfdb`–`86770f6`): `AGENTS.md` sadeleştirmesi (`6.506` karakter), yerel deterministik betikler (`sablon-kontrol.ps1`, `arsivle.ps1`), mimari sınır/yapısal hijyen kontrolleri, `PLAN.md` `Taslak`/`Planlandı` ayrımı ve `MODEL_SECIMI.md` ikinci göz istemi tamamlandı.
+- `v0.4.2`: `genel/KURALLAR.md` §5'e "eski karar/kod/yol haritası böyle" ifadesinin tek başına gerekçe olmadığı ve yeni kanıt ya da düşük değiştirme maliyeti eski varsayımı zayıflattığında değiştirme seçeneğinin de adilce sunulması kuralı eklendi (`6.750 karakter / 7.274 bayt`). `sablon/docs/kurallar/PLANLAMA.md` içinde araştırma değerlendirmesi ve aşama planlaması çift yönlü sınamaya çevrildi; statüko yanlılığı ve döngüsel gerekçe yasağı ile "onaysız değiştirme yasağı değişiklik önermeyi engellemez" kuralı eklendi. `surum.json` (`0.4.2` + önceki ortak kısım LF hash'i `87a38217...`) ve `README.md` güncellendi.
+- `v0.4.1` (`5a6e7f2`–`cd0f7e1`): `sablon/docs/kurallar/INCELEME.md` dar istem, bağımsızlık ve tekrar inceleme kuralları ile `MODEL_SECIMI.md` 16 Aralık canlı pano ve Deep Research satırı güncellemeleri tamamlandı.
 
 ## Doğrulama
 
 - `tests/kur-smoke.ps1` (Windows PowerShell 5.1): 36 geçti, 0 kaldı, 2 atlandı (`7a` junction erişim engellendi, `8` ACL yazmayı engellemedi — yerel sandbox kısıtı).
-- `tests/bilinen-hashler.ps1` (Windows PowerShell 5.1): geçti (`EKSİK=0`, `FAZLA=0`; geçmiş ortak kısım=17).
+- `tests/bilinen-hashler.ps1` (Windows PowerShell 5.1): geçti (`EKSİK=0`, `FAZLA=0`; geçmiş ortak kısım=18).
 
 ## Açık kalan / sınırlar
 
@@ -20,4 +20,4 @@
 
 ## Sonraki devam noktası
 
-`v0.4.1` commit ve push onayı bekleniyor; onay sonrası kurulu projeler `guncelle.ps1` kuru çalıştırmasıyla `v0.4.1`'e yükseltilebilir.
+`v0.4.2` commit ve push onayı bekleniyor; onay sonrası kurulu projeler `guncelle.ps1` kuru çalıştırmasıyla `v0.4.2`'ye yükseltilebilir.
