@@ -19,6 +19,7 @@ Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komut
 | Ne yapıyorsun / Ekranda ne görüyorsun? | 1. Öncelik *(En Yüksek Kalite)* | 2. Öncelik | 3. Öncelik |
 |---|---|---|---|
 | **`"Yol haritası oluştur"`** *(proje başı 1 kez — saf kalite)* | **Gemini 4 Carbon** (`High`) — **94** | **Gemini 4 Neon** (`High`) — **92** | **Claude Opus 5.5** (`Xhigh`) — **83** |
+| **`"Aşama N için Deep Research istemi hazırla"`** *(aşama başı 1 kez — tarayıcıda araştırma öncesi)* | **Claude Fable 5.2** (`High`) — **95** *(mimari ve risk kör noktaları)* | **Gemini 4 Carbon** (`High`) — **93** *(çoklu belge / sıfır uydurma; hızlı eşdeğeri: `Neon High` — 91)* | **Claude Opus 5.5** (`Xhigh`) — **89** *(mevcut proje belgelerine dayandırarak)* |
 | **`"Aşama N'yi planla"`** *(aşama başı 1 kez — saf kalite)* | **Claude Fable 5.2** (`High`) — **96** | **Claude Opus 5.5** (`Xhigh`) — **89** | **GPT-6.2 Astra** (`Xhigh`/`High`, Codex) — **86** |
 | **`"1.1'i planla"`** *(bir işi `1.1.1`, `1.1.2` diye bölerken)* | **Claude Opus 5.5** (`Xhigh`/`Max`) — **93** *(karmaşık adımda `Max`)* | **Gemini 4 Neon** (`High`) — **91** | **GPT-6.2 Astra** (`Xhigh`/`High`, Codex) — **90** |
 | **`"1.1.1'i uygula"`** → `İnceleme`: **`Yok`** veya **`Hafif`** | **Gemini 4 Neon** (`High`) — **93** | **Claude Opus 5.5** (`Xhigh`) — **91** *(ucuz Claude seçeneği yok: Sonnet 5.5 `High`/`Med` verileri zayıf)* | **GPT-6.2 Astra** (`Xhigh`/`High`, Codex) — **90** *(sıralı test/lint: `GPT-6.2 Sol Max`)* |
