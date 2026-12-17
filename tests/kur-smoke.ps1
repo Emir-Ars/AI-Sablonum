@@ -263,6 +263,22 @@ try {
         }
     }
 
+    Invoke-Scenario 'R4 Dağıtılan kurallarda kaçış kapısı korumaları duruyor' {
+        # Bir koruma bilerek kaldırılırsa çapa aynı değişiklikte güncellenir; sessiz düşüş testte kırmızı olur.
+        $anchors = @(
+            @{ File = 'genel\KURALLAR.md'; Text = @('**Kapsam = sonuç, dosya listesi değil:**', 'dipnota bırakılmaz', 'Testi/kontrolü kapatmak', 'yer tutucu (TODO, boş gövde)', 'uygulamanın kopyasından değil') },
+            @{ File = 'sablon\docs\kurallar\PLANLAMA.md'; Text = @('**Taslak sınaması:**', '**Emsal taraması:**', '*Karar gerekli:*', '**Kapsam dışı bırakılanlar:**', 'özetlenmez veya kısaltılmaz') },
+            @{ File = 'sablon\docs\kurallar\INCELEME.md'; Text = @('**Eşlik/emsal denetimi:**') },
+            @{ File = 'sablon\docs\kurallar\sablonlar\TASARIM.md'; Text = @('- Kapsam taraması:', 'tahmin yürütmeden') },
+            @{ File = 'sablon\docs\kurallar\sablonlar\GUNLUK.md'; Text = @('- İnceleme:', 'kapanış kontrolü') },
+            @{ File = 'sablon\docs\ACIK_KONULAR.md'; Text = @('Planlama veya uygulama sırasında') }
+        )
+        foreach ($a in $anchors) {
+            $text = [IO.File]::ReadAllText((Join-Path $repoRoot $a.File), $utf8NoBom)
+            foreach ($s in $a.Text) { Assert-True ($text.Contains($s)) ($a.File + ' içinde koruma çapası yok: ' + $s) }
+        }
+    }
+
     Invoke-Scenario '4 Tekrar kurulum' {
         Assert-True ($null -ne $cleanResult -and $cleanResult.Code -eq 0) 'Senaryo 1 başarısız; tekrar kurulum denenemez.'
         $before = Get-Snapshot $cleanTarget
@@ -943,6 +959,9 @@ try {
         $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
         $planOpen = $planText.Replace("| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|", "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|`n| 1.1 | Kurulum | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Planlandı |`n| 1.2 | Taslak adim | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Taslak |")
         Write-TextNoBom $planPath $planOpen
+        # 1.1 Planlandı yaprak adım olduğu için TASARIM.md bölümü ve "Kapsam taraması" satırı zorunludur.
+        $tasarimPath = Join-Path $arcTarget 'docs\aktif-asama\TASARIM.md'
+        Write-TextNoBom $tasarimPath ([IO.File]::ReadAllText($tasarimPath, $utf8NoBom) + "`n### 1.1 — kurulum`n- Etkilenen dosya/arayüzler: yok`n- Kapsam taraması: yok`n")
         $rDraftCheck = Invoke-ChildScript $kontrolScript @()
         Assert-True ($rDraftCheck.Code -eq 0 -and $rDraftCheck.Out -match 'HATA=0') ('Taslak durumu sablon-kontrol tarafından reddedildi: ' + $rDraftCheck.Out)
         $rOpen = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
@@ -964,6 +983,19 @@ try {
         Write-TextNoBom $rootKararPath $rootKararText
         $projePath = Join-Path $arcTarget 'docs\PROJE.md'
         Write-TextNoBom $projePath ([IO.File]::ReadAllText($projePath, $utf8NoBom) + "`nBkz. [Aşama 1 tasarımı](aktif-asama/TASARIM.md).`n")
+
+        # Kapanış kontrolü kaydı yokken durur.
+        $rNoClose = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
+        Assert-True ($rNoClose.Code -eq 1 -and $rNoClose.Err -match 'Aşama 1 kapanış kontrolü') ('Kapanış kontrolü kaydı olmadan durmadı: ' + $rNoClose.Err)
+        # Kapanış kaydı var ama 1.2'nin doğrulama kaydı yokken taşımadan önce durur ve hiçbir dosyaya dokunmaz.
+        $gunlukPath = Join-Path $arcTarget 'docs\aktif-asama\GUNLUK.md'
+        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-01 10:00 — 1.1 kurulum`n- Doğrulama: test geçti.`n`n## 2026-12-01 11:00 — Aşama 1 kapanış kontrolü`n- Testler: test geçti.`n- Kapanış ölçütleri: karşılandı.`n")
+        $beforePre = Get-Snapshot $arcTarget
+        $rPre = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel', '-Uygula')
+        Assert-True ($rPre.Code -eq 1 -and $rPre.Out -match 'HATA \[GUNLUK\][^\r\n]*1\.2' -and $rPre.Err -match 'Kapanış öncesi') ('Kanıtsız adımda taşıma durmadı: ' + $rPre.Out + ' ' + $rPre.Err)
+        $preDiff = Compare-Snapshot $beforePre (Get-Snapshot $arcTarget)
+        Assert-True ($null -eq $preDiff) ('Reddedilen arşivleme dosya değiştirmiş: ' + $preDiff)
+        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-01 10:30 — 1.2 taslak adim`n- Doğrulama: test geçti.`n")
 
         $beforeDry = Get-Snapshot $arcTarget
         $rDry = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
@@ -1015,6 +1047,44 @@ try {
         Assert-True ((Get-FileSha $b4Durum) -eq $durumHash) 'B4 dolu DURUM.md değişmiş.'
         $rCheck = Invoke-ChildScript (Join-Path $b4Target 'docs\kurallar\betikler\sablon-kontrol.ps1') @()
         Assert-True ($rCheck.Code -eq 0) ('B4 yükseltme sonrası sablon-kontrol hata verdi: ' + $rCheck.Out)
+    }
+
+    Invoke-Scenario 'B5 Betikler: sablon-kontrol planlama, doğrulama ve inceleme izlerini zorunlu kılar' {
+        $t = Join-Path $runRoot 'b5-iz'
+        $ins = Invoke-Kur $t
+        Assert-True ($ins.Code -eq 0) ('B5 kurulumu başarısız: ' + $ins.Err)
+        $header = "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|"
+        $rows = @(
+            '| 2.1 | Ana | Alt satırlar doğrulanır | test | Yok | 2.1.1 | Planlandı |',
+            '| 2.1.1 | Alt | Hata yoksa geçer | test | Yok | src | Planlandı |',
+            '| 2.2 | Bölümsüz | Hata yoksa geçer | test | Yok | src | Uygulanıyor |',
+            '| 2.3 | Taramasız | Hata yoksa geçer | test | Yok | src | Planlandı |',
+            '| 2.4 | Kanıtsız | Hata yoksa geçer | test | Yok | src | Doğrulandı |',
+            '| 2.5 | İncelemesiz | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |',
+            '| 2.6 | Hafif | Hata yoksa geçer | test | Hafif — ortak kod | src | Doğrulandı |',
+            '| 2.7 | Tam | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |'
+        )
+        $planPath = Join-Path $t 'docs\aktif-asama\PLAN.md'
+        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
+        Assert-True ($planText.Contains($header)) 'B5 PLAN.md şablonunda alt adım tablo başlığı bulunamadı.'
+        Write-TextNoBom $planPath ($planText.Replace($header, $header + "`n" + ($rows -join "`n")))
+        # 2.2 için yalnız 2.2.1 başlığı var (yanlış eşleşme kabul edilmez); 2.3 bölümünde "Kapsam taraması" yok.
+        $tasarimPath = Join-Path $t 'docs\aktif-asama\TASARIM.md'
+        Write-TextNoBom $tasarimPath ([IO.File]::ReadAllText($tasarimPath, $utf8NoBom) + "`n### 2.1.1 — alt`n- Kapsam taraması: yok`n`n### 2.2.1 — yanlış eşleşme`n- Kapsam taraması: yok`n`n### 2.3 — taramasız`n- Etkilenen dosya/arayüzler: src`n")
+        # 2.4 kaydı yok; 2.5 incelemesi yapılamadı; 2.6 inceleme satırı yok; 2.7 tam.
+        $gunlukPath = Join-Path $t 'docs\aktif-asama\GUNLUK.md'
+        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-02 10:00 — 2.5 riskli`n- Doğrulama: geçti.`n- İnceleme: yapılamadı (alt ajan yok).`n`n## 2026-12-02 11:00 — 2.6 hafif`n- Doğrulama: geçti.`n`n## 2026-12-02 12:00 — 2.7 tam`n- Doğrulama: geçti.`n- İnceleme: Zorunlu, yapıldı; bulgu yok.`n")
+        $res = Invoke-ChildScript (Join-Path $t 'docs\kurallar\betikler\sablon-kontrol.ps1') @()
+        Assert-True ($res.Code -eq 1) ('İhlallerde çıkış kodu 1 olmalı: ' + $res.Out)
+        foreach ($p in @('HATA \[TASARIM\][^\r\n]*PLAN\.md 2\.2 satırı', 'HATA \[TASARIM\][^\r\n]*### 2\.3 bölümünde "- Kapsam taraması:"', 'HATA \[GUNLUK\][^\r\n]*2\.4 Doğrulandı', 'HATA \[INCELEME\][^\r\n]*2\.5 Zorunlu', 'UYARI \[INCELEME\][^\r\n]*2\.6 Hafif')) {
+            Assert-True ($res.Out -match $p) ('Beklenen bulgu yok (' + $p + '): ' + $res.Out)
+        }
+        # Ana satır 2.1 (alt satırı var), 2.1.1 (tam bölüm) ve 2.7 (tam kayıt) bulgu almaz.
+        foreach ($p in @('PLAN\.md 2\.1 satırı', '### 2\.1 ', '### 2\.1\.1 ', ': 2\.1\.1 ', ': 2\.7 ')) {
+            Assert-True ($res.Out -notmatch ('(HATA|UYARI) \[[A-Z]+\][^\r\n]*' + $p)) ('Geçerli satır bulgu almış (' + $p + '): ' + $res.Out)
+        }
+        # Beklenen: 4 HATA (2.2, 2.3, 2.4, 2.5) ve 1 UYARI (2.6); fazlası yanlış pozitiftir.
+        Assert-True ($res.Out -match 'HATA=4 UYARI=1') ('Beklenmeyen bulgu sayısı: ' + $res.Out)
     }
 
 } finally {

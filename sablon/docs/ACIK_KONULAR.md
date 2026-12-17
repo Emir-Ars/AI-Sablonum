@@ -1,6 +1,6 @@
 # Açık konular
 
-> Her oturumda okunmaz. Aşama planlarken, aşama kapatırken ve ilgili konu gelince aranarak okunur. Bir karar verildiğinde satırı buradan silinir ve `KARARLAR.md` dosyasına yazılır. Uygulama sırasında tesadüfen fark edilen kapsam dışı hata veya teknik borç, kapsamı büyütmeden tek satır olarak buraya not edilir.
+> Her oturumda okunmaz. Aşama planlarken, aşama kapatırken ve ilgili konu gelince aranarak okunur. Bir karar verildiğinde satırı buradan silinir ve `KARARLAR.md` dosyasına yazılır. Planlama veya uygulama sırasında fark edilen kapsam dışı hata, eksik test veya teknik borç, kapsamı büyütmeden tek satır olarak "Sonraki aşamalara devreden notlar ve yan bulgular" bölümüne yazılır; yalnız sohbette veya dipnotta bırakılmaz.
 
 ## Bekleyen kararlar
 
@@ -17,6 +17,6 @@ Bileşene özgü teknik sınırlar `docs/PROJE.md` dosyasındadır; burada yaln�
 
 ## Sonraki aşamalara devreden notlar ve yan bulgular
 
-Bir aşamada fark edilen ama o aşamanın işi olmayan, ilgili aşama planlanırken okunacak notlar ve kapsam dışı teknik borçlar. İlgili aşama kapanınca satır ya karara/plana dönüşür ya da silinir.
+Bir aşamada fark edilen ama o aşamanın işi olmayan, ilgili aşama planlanırken okunacak notlar ve kapsam dışı teknik borçlar. İlgili aşama kapanınca satır ya karara/plana dönüşür ya da silinir. Satır biçimi: `- [3.1 planlama] Bulgu — yer (dosya/test) — neden kapsam dışı`.
 
 - Henüz yok.

@@ -115,30 +115,32 @@ try {
         }
     }
 
-    # --- Ön kontrol 1: PLAN.md içindeki bütün alt adımlar "Doğrulandı" olmalı ---
+    # --- Ön kontrol 1: alt adım tablosu okunabilir ve bütün adımlar "Doğrulandı" olmalı ---
     $planPath = Join-Path $aktifRoot 'PLAN.md'
     if (-not (Test-Path -LiteralPath $planPath -PathType Leaf)) { throw 'docs/aktif-asama/PLAN.md bulunamadı.' }
     $planText = $utf8Strict.GetString([IO.File]::ReadAllBytes($planPath))
     $stepsSec = Get-SectionContent $planText '## Alt adımlar'
+    if ($null -eq $stepsSec) { throw 'PLAN.md içinde "## Alt adımlar" bölümü yok; tamamlanma doğrulanamadığı için arşivleme durduruldu.' }
     $incomplete = New-Object 'Collections.Generic.List[string]'
-    if (-not [string]::IsNullOrWhiteSpace($stepsSec)) {
-        $noCode = [regex]::Replace($stepsSec, '(?s)```.*?```', '')
-        $headerSeen = $false
-        $sepSeen = $false
-        foreach ($rawLine in ($noCode -split "`n")) {
-            $line = $rawLine.Trim()
-            if (-not $line.StartsWith('|')) { continue }
-            if (-not $headerSeen) { $headerSeen = $true; continue }
-            if (-not $sepSeen -and $line -match '^\|[\s:-]+(\|[\s:-]+)*\|?$') { $sepSeen = $true; continue }
-            $cells = @($line.Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
-            if ($cells.Count -ge 7 -and $cells[6] -ne 'Doğrulandı') {
-                $incomplete.Add($cells[0] + ' (' + $cells[6] + ')')
-            }
-        }
+    $stepCount = 0
+    $noCode = [regex]::Replace($stepsSec, '(?s)```.*?```', '')
+    $headerSeen = $false
+    $sepSeen = $false
+    foreach ($rawLine in ($noCode -split "`n")) {
+        $line = $rawLine.Trim()
+        if (-not $line.StartsWith('|')) { continue }
+        if (-not $headerSeen) { $headerSeen = $true; continue }
+        if (-not $sepSeen -and $line -match '^\|[\s:-]+(\|[\s:-]+)*\|?$') { $sepSeen = $true; continue }
+        $cells = @($line.Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
+        # Eksik sütunlu satır sessizce atlanmaz; tamamlanma doğrulanamaz.
+        if ($cells.Count -lt 7) { $incomplete.Add('biçimi bozuk satır: ' + $line); continue }
+        $stepCount++
+        if ($cells[6] -ne 'Doğrulandı') { $incomplete.Add($cells[0] + ' (' + $cells[6] + ')') }
     }
     if ($incomplete.Count -gt 0) {
         throw ('Tamamlanmamış alt adımlar var, arşivleme durduruldu: ' + ($incomplete -join ', '))
     }
+    if ($stepCount -eq 0) { throw 'PLAN.md alt adım tablosunda adım yok; boş aşama arşivlenmez.' }
 
     # --- Ön kontrol 2: OZET.md mevcut ve <= 15 satır olmalı ---
     $ozetPath = Join-Path $aktifRoot 'OZET.md'
@@ -149,6 +151,25 @@ try {
     $ozetLineCount = if ([string]::IsNullOrEmpty($ozetText)) { 0 } else { ($ozetText -split "`n").Count }
     if ($ozetLineCount -lt 1 -or $ozetLineCount -gt 15) {
         throw ('docs/aktif-asama/OZET.md ' + $ozetLineCount + ' satır (1..15 satır aralığında olmalı).')
+    }
+
+    # --- Ön kontrol 3: kapanış kontrolü günlükte kayıtlı olmalı (ARSIVLEME.md adım 1) ---
+    $gunlukPath = Join-Path $aktifRoot 'GUNLUK.md'
+    $gunlukText = ''
+    if (Test-Path -LiteralPath $gunlukPath -PathType Leaf) {
+        $gunlukText = [regex]::Replace($utf8Strict.GetString([IO.File]::ReadAllBytes($gunlukPath)).Replace("`r`n", "`n"), '(?s)```.*?```', '')
+    }
+    if (-not [regex]::IsMatch($gunlukText, '(?m)^##\s+\d{4}-\d{2}-\d{2}[^\n]*Aşama\s+0*' + $AsamaNo + '\s+kapanış kontrolü')) {
+        throw ('GUNLUK.md içinde "## yyyy-MM-dd HH:mm — Aşama ' + $AsamaNo + ' kapanış kontrolü" kaydı yok. Bütün testleri çalıştırıp her kapanış ölçütünü kanıtıyla bu kayda yaz (ARSIVLEME.md adım 1).')
+    }
+
+    # --- Ön kontrol 4: taşımadan önce bütünlük taraması HATA=0 olmalı ---
+    $kontrolPath = Join-Path $PSScriptRoot 'sablon-kontrol.ps1'
+    if (-not (Test-Path -LiteralPath $kontrolPath -PathType Leaf)) { throw 'docs/kurallar/betikler/sablon-kontrol.ps1 bulunamadı; kapanış öncesi tarama yapılamadı.' }
+    $preCheck = @(& $kontrolPath -ProjeKoku $root)
+    if ($LASTEXITCODE -ne 0) {
+        foreach ($l in $preCheck) { Write-Output $l }
+        throw 'Kapanış öncesi sablon-kontrol.ps1 HATA bildirdi (yukarıda); hataları giderip yeniden çalıştır.'
     }
 
     # --- Taşınacak dosyalarda dışa giden bağlantıları ve docs/*.md içindeki aktif-asama/ bağlantılarını hesapla ---
@@ -284,8 +305,7 @@ try {
 
     Write-Output ('Arşivleme tamamlandı: docs/arsiv/' + $arsivName)
 
-    # Kırık bağlantı ve bütünlük taramasını hemen çalıştır
-    $kontrolPath = Join-Path $PSScriptRoot 'sablon-kontrol.ps1'
+    # Kırık bağlantı ve bütünlük taramasını hemen çalıştır ($kontrolPath ön kontrol 4'te tanımlandı)
     if (Test-Path -LiteralPath $kontrolPath -PathType Leaf) {
         Write-Output '--- sablon-kontrol.ps1 taraması ---'
         & $kontrolPath -ProjeKoku $root

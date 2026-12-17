@@ -165,11 +165,19 @@ v0.4.2 ile karar önerilerinde ve araştırma değerlendirmesinde statüko yanl�
 - `docs/kurallar/PLANLAMA.md` içinde araştırma değerlendirmesi ve aşama planlaması çift yönlü hâle getirildi: yeni araştırma mevcut kararlara karşı sınandığı gibi eski kararlar (`K-xxx`), mevcut kod ve yol haritası zamanlaması da yeni bulgulara karşı sınanır; onaysız değiştirme yasağının değişiklik önermeyi engellemediği açıklandı.
 - Dolu projelerde `guncelle.ps1 -Uygula` `AGENTS.md` ortak kısmını (`Projeye özel kurallar` korunarak) ve değiştirilmemiş `docs/kurallar/PLANLAMA.md` dosyasını otomatik yeniler.
 
+v0.4.3 ile kolaya kaçma, en az dosyaya dokunma, taslağa körü körüne uyma ve sessiz atlama davranışlarına karşı kapsam tanımı, zorunlu planlama özeti ve mekanik izler eklendi:
+- **Çekirdek kural (`AGENTS.md` §1, §5):** Kapsam dosya listesi değil sonuçtur. Kabul ölçütü ve dokunulan yapının tutarlılığı için gereken eşlik değişiklikleri (çağıranlar, aynı türden öğelerin eşdeğer yerleri, testler, `PROJE.md`/belge satırı) taslakta yazmasa da kapsamdadır. Hedefi değiştirmeyen iyileştirme yapılmaz, `ACIK_KONULAR.md`'ye yazılır. Bulunup yapılmayan iş özette ayrı satırda bildirilir. Test beklentisi uygulamanın kopyasından değil, belirtilen davranıştan türetilir; testi/kontrolü kapatmak, beklentisini gerekçesiz gevşetmek, test girdisine özel dal yazmak ve yer tutucu bırakmak çözüm sayılmaz. Seviye 1 sınırı gerekli testi de sayar (`~8,2 KB`).
+- **Planlama (`docs/kurallar/PLANLAMA.md`):** `Taslak` satırı kaba kapsamdır, üst sınır değildir. Alt adım planlamasında emsal taraması yapılır ve her bulgu *Kapsamda* / *Kapsam dışı* / *Karar gerekli* diye sınıflanır (yalnız kapsamı değiştiren bulgu soru doğurur ve yalnız ilgili satırı `Karar bekliyor` yapar). Planlama özeti sabit alanlarla verilir: kaydedilen satırlar, taranan kaynaklar, kapsama eklenenler, kapsam dışı bırakılanlar, karar gerekenler, kontrol sonucu. v0.4.0'da düşen "başka bir ajan tahmin yürütmeden uygulayabilmeli" çıtası ve "kaydederken kısaltma" kuralı geri geldi; adım bitince `PROJE.md` aynı düzenlemede güncellenir.
+- **Şablonlar ve rehberler:** `TASARIM.md` adım iskeleti ("Kapsam taraması" dahil), `GUNLUK.md` `İnceleme:` / `Kapsam dışı bırakılan:` alanları ve "Aşama N kapanış kontrolü" kaydı, `INCELEME.md` eşlik/emsal denetimi, `ACIK_KONULAR.md` planlama yan bulgu satır biçimi.
+- **Betikler:** `sablon-kontrol.ps1` yaprak `Planlandı`/`Uygulanıyor`/`Doğrulama bekliyor` adımda `TASARIM.md` bölümünü (bağlantı olmasa da; `3.1` için `### 3.1.1` kabul edilmez), `Planlandı` adımda "Kapsam taraması" satırını, `Doğrulandı` adımda `GUNLUK.md` kaydını ve `Zorunlu` adımda yapılmış inceleme kaydını arar (`Hafif` için uyarı). `arsivle.ps1` taşımadan önce (kuru çalıştırmada da) alt adım bölümü yok, tablo boş veya satır bozuksa, "Aşama N kapanış kontrolü" kaydı yoksa ya da `sablon-kontrol.ps1` HATA veriyorsa durur.
+- **Sınır:** Mekanik denetim beyanın doğruluğunu değil varlığını zorlar; yanlış beyan inceleme ve sabit alanlı özette görünür olur.
+- **Dolu projelerde güncelleme:** `guncelle.ps1 -Uygula` `AGENTS.md` ortak kısmını ve değiştirilmemiş rehber/şablon dosyalarını yeniler. Güncellemeden sonra etkin planda `HATA [TASARIM]` / `[GUNLUK]` / `[INCELEME]` çıkabilir; ajana eksik "Kapsam taraması", doğrulama kaydı ve `İnceleme:` satırlarını listelet, onayınla ekletebilirsin. Arşivlemeden önce "Aşama N kapanış kontrolü" kaydı gerekir.
+
 ## Kurulan dosyalar
 
 ```text
 ProjeAdi/
-├── AGENTS.md                 Ortak kurallar (~7 KB harita; Codex ve Antigravity doğrudan okur)
+├── AGENTS.md                 Ortak kurallar (~8 KB harita; Codex ve Antigravity doğrudan okur)
 ├── CLAUDE.md                 @AGENTS.md (Claude aynı kuralları okur)
 ├── GEMINI.md                 @AGENTS.md (Gemini CLI ve Code Assist aynı kuralları okur)
 ├── .ai-sablon/kurulum.json   Kurulan sürüm ve dosya özetleri
@@ -271,4 +279,4 @@ Kapanış commit'inin CI sonucu arşivlemeden sonra gelirse arşiv yeniden açı
 | `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini Git geçmişiyle karşılaştırır (tam geçmiş gerekir) |
 | `gorseller/akis.svg` | Akış görseli |
 
-Sürüm 0.4.2, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.
+Sürüm 0.4.3, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.

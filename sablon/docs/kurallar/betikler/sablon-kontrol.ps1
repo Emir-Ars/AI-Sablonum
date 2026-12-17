@@ -79,6 +79,31 @@ function Get-TableRows {
     return ,$rows
 }
 
+function Get-HeadingBlock {
+    # Eşleşen başlıktan aynı veya daha üst düzeydeki sonraki başlığa kadar olan metin; başlık yoksa $null.
+    param([string]$Text, [string]$HeadingRegex)
+    $m = [regex]::Match($Text, $HeadingRegex)
+    if (-not $m.Success) { return $null }
+    $rest = $Text.Substring($m.Index + $m.Length)
+    $next = [regex]::Match($rest, '(?m)^#{1,' + $m.Groups['h'].Length + '}\s')
+    if ($next.Success) { return $rest.Substring(0, $next.Index) }
+    return $rest
+}
+
+function Get-StepLogText {
+    # GUNLUK.md içinde başlığında adım numarası geçen bütün kayıtların metni; kayıt yoksa boş dizge.
+    param([string]$Text, [string]$StepNo)
+    $headingRegex = '(?m)^##\s+\d{4}-\d{2}-\d{2}[^\n]*?(?<![\d.])' + [regex]::Escape($StepNo) + '(?![.\d])[^\n]*'
+    $sb = New-Object Text.StringBuilder
+    foreach ($m in [regex]::Matches($Text, $headingRegex)) {
+        $rest = $Text.Substring($m.Index + $m.Length)
+        $next = [regex]::Match($rest, '(?m)^##\s')
+        [void]$sb.Append($m.Value).Append("`n")
+        if ($next.Success) { [void]$sb.Append($rest.Substring(0, $next.Index)) } else { [void]$sb.Append($rest) }
+    }
+    return $sb.ToString()
+}
+
 function Read-Utf8NoBomFile {
     param([string]$FullPath, [string]$RelPath)
     [byte[]]$bytes = [IO.File]::ReadAllBytes($FullPath)
@@ -293,14 +318,18 @@ try {
         }
     }
 
-    # --- 6. PLAN.md <-> TASARIM.md ve Durum / İnceleme tutarlılığı ---
+    # --- 6. PLAN.md <-> TASARIM.md / GUNLUK.md ve Durum / İnceleme tutarlılığı ---
     if ($mdCache.ContainsKey('docs/aktif-asama/PLAN.md')) {
         $planText = $mdCache['docs/aktif-asama/PLAN.md']
         $stepsSec = Get-SectionContent $planText '## Alt adımlar'
         $planRows = Get-TableRows $stepsSec
         $validStatuses = @('Taslak', 'Planlandı', 'Uygulanıyor', 'Doğrulama bekliyor', 'Doğrulandı', 'Karar bekliyor')
+        # Bu durumlardaki yaprak (alt satırı olmayan) adımın TASARIM.md bölümü zorunludur.
+        $designRequired = @('Planlandı', 'Uygulanıyor', 'Doğrulama bekliyor')
         $seenSteps = @{}
-        $tasarimProse = if ($mdCache.ContainsKey('docs/aktif-asama/TASARIM.md')) { Strip-MarkdownCode $mdCache['docs/aktif-asama/TASARIM.md'] } else { '' }
+        $tasarimProse = if ($mdCache.ContainsKey('docs/aktif-asama/TASARIM.md')) { (Strip-MarkdownCode $mdCache['docs/aktif-asama/TASARIM.md']).Replace("`r`n", "`n") } else { '' }
+        $gunlukProse = if ($mdCache.ContainsKey('docs/aktif-asama/GUNLUK.md')) { (Strip-MarkdownCode $mdCache['docs/aktif-asama/GUNLUK.md']).Replace("`r`n", "`n") } else { '' }
+        $allStepNos = @($planRows | Where-Object { $_.Cells.Count -ge 7 } | ForEach-Object { $_.Cells[0] })
 
         foreach ($rowObj in $planRows) {
             $cells = $rowObj.Cells
@@ -324,10 +353,38 @@ try {
             if ($reviewCell -cnotmatch '^(Zorunlu|Hafif|Yok)(\b|\s|—|-|:|\(|$)') {
                 Add-CheckError 'PLAN' 'docs/aktif-asama/PLAN.md' ($stepNo + ' satırında geçersiz İnceleme katmanı: "' + $reviewCell + '".') 'İnceleme hücresine Zorunlu, Hafif veya Yok ile başla.'
             }
-            if ($sourcesCell -match 'TASARIM\.md#') {
-                $stepHeadingRegex = '(?m)^#{2,4}\s+' + [regex]::Escape($stepNo) + '(\b|\s|—|-|:|$)'
-                if (-not [regex]::IsMatch($tasarimProse, $stepHeadingRegex)) {
-                    Add-CheckError 'TASARIM' 'docs/aktif-asama/TASARIM.md' ('PLAN.md ' + $stepNo + ' satırı TASARIM.md bağlantısı veriyor ama ### ' + $stepNo + ' başlığı yok.') ('docs/aktif-asama/TASARIM.md içine "### ' + $stepNo + ' — kısa ad" başlığını ekle.')
+            $isLeaf = @($allStepNos | Where-Object { $_.StartsWith($stepNo + '.') }).Count -eq 0
+            # (?![.\d]): "3.1" için "### 3.1.1" başlığı kabul edilmez.
+            $designBlock = Get-HeadingBlock $tasarimProse ('(?m)^(?<h>#{2,4})\s+' + [regex]::Escape($stepNo) + '(?![.\d])')
+            if ($null -ne $designBlock) {
+                # Bölüm "Tasarım bölümünü ayırma" ile tasarim/ altına taşındıysa o dosya da okunur.
+                foreach ($dm in [regex]::Matches($designBlock, '\]\((tasarim/[^)#\s]+)')) {
+                    $splitKey = 'docs/aktif-asama/' + [Uri]::UnescapeDataString($dm.Groups[1].Value)
+                    if ($mdCache.ContainsKey($splitKey)) { $designBlock += "`n" + (Strip-MarkdownCode $mdCache[$splitKey]).Replace("`r`n", "`n") }
+                }
+            }
+            if ($sourcesCell -match 'TASARIM\.md#' -or ($isLeaf -and $designRequired -contains $statusCell)) {
+                if ($null -eq $designBlock) {
+                    Add-CheckError 'TASARIM' 'docs/aktif-asama/TASARIM.md' ('PLAN.md ' + $stepNo + ' satırı (' + $statusCell + ') için ### ' + $stepNo + ' başlığı yok.') ('docs/aktif-asama/TASARIM.md içine "### ' + $stepNo + ' — kısa ad" bölümünü sablonlar/TASARIM.md alanlarıyla ekle (PLANLAMA.md "Alt adımı planlama").')
+                } elseif ($isLeaf -and $statusCell -eq 'Planlandı' -and $designBlock -notmatch '(?m)^\s*-\s*Kapsam taraması:') {
+                    Add-CheckError 'TASARIM' 'docs/aktif-asama/TASARIM.md' ('### ' + $stepNo + ' bölümünde "- Kapsam taraması:" satırı yok.') 'Emsal aramasını, taslakta yazmayıp eklenenleri ve ACIK_KONULAR.md''ye yazılan kapsam dışı bulguları yaz; yoksa "yok" yaz.'
+                }
+            }
+
+            if ($isLeaf -and $statusCell -eq 'Doğrulandı') {
+                $logText = Get-StepLogText $gunlukProse $stepNo
+                if ([string]::IsNullOrEmpty($logText)) {
+                    Add-CheckError 'GUNLUK' 'docs/aktif-asama/GUNLUK.md' ($stepNo + ' Doğrulandı ama başlığında ' + $stepNo + ' geçen "## yyyy-MM-dd HH:mm — ..." kaydı yok.') 'Doğrulama kanıtını GUNLUK.md kayıt biçimiyle yaz veya durumu geri al (AGENTS.md §1.5).'
+                } else {
+                    $reviewLines = @([regex]::Matches($logText, '(?m)^\s*-\s*[İi]nceleme:(.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
+                    if ($reviewCell -cmatch '^Zorunlu') {
+                        $done = @($reviewLines | Where-Object { $_ -and $_ -notmatch '^yok\b' -and $_ -notmatch 'yapılamadı' })
+                        if ($done.Count -eq 0) {
+                            Add-CheckError 'INCELEME' 'docs/aktif-asama/GUNLUK.md' ($stepNo + ' Zorunlu inceleme katmanında ama kaydında yapılmış inceleme ("- İnceleme: …") yok.') 'İncelemeyi yap ve sonucunu yaz; yapılamadıysa adım Doğrulandı olmaz (INCELEME.md).'
+                        }
+                    } elseif ($reviewCell -cmatch '^Hafif' -and $reviewLines.Count -eq 0) {
+                        Add-CheckWarning 'INCELEME' 'docs/aktif-asama/GUNLUK.md' ($stepNo + ' Hafif inceleme katmanında ama kaydında "- İnceleme:" satırı yok.') 'İnceleme sonucunu veya yapılamama nedenini yaz (INCELEME.md).'
+                    }
                 }
             }
         }

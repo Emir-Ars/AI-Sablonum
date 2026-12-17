@@ -22,7 +22,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
 
 ## Adımlar
 
-1. **Kapanış kontrolü.** `docs/PROJE.md` "Test komutları" bölümü boşsa `docs/kurallar/PLANLAMA.md` "Test komutu" bölümündeki keşif sırasını uygula; komut yine belirlenemezse dur, kullanıcıya sor ve onaylanan komutu önce oraya yaz; komut uydurma. Sonra `docs/PROJE.md` içindeki bütün testleri çalıştır, kapanış ölçütlerini tek tek kontrol et. Sonucu aşamanın `GUNLUK.md` dosyasına yaz. Başarısız test varsa dur.
+1. **Kapanış kontrolü.** `docs/PROJE.md` "Test komutları" bölümü boşsa `docs/kurallar/PLANLAMA.md` "Test komutu" bölümündeki keşif sırasını uygula; komut yine belirlenemezse dur, kullanıcıya sor ve onaylanan komutu önce oraya yaz; komut uydurma. Sonra `docs/PROJE.md` içindeki bütün testleri çalıştır, kapanış ölçütlerini tek tek kontrol et. Sonucu aşamanın `GUNLUK.md` dosyasına `## yyyy-MM-dd HH:mm — Aşama N kapanış kontrolü` kaydı olarak yaz: her test komutu ve her kapanış ölçütü ayrı satırda, kanıtıyla (`docs/kurallar/sablonlar/GUNLUK.md` biçimi; `arsivle.ps1` bu kaydı arar). Başarısız, atlanan veya çalıştırılamayan test varsa dur.
 
 2. **Kalıcı bilgiyi ayıkla ve belge-kod kaymasını (doc-drift) denetle.** Aşama klasöründeki her şeyi şu soruyla gözden geçir: "Sonraki aşamalarda buna ihtiyaç olacak mı?"
 
@@ -56,7 +56,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\docs\kurallar\betikler\arsivle.ps1 -AsamaNo 2 -KisaAd "kisa-ad" -Uygula
    ```
    Betik şu mekanik işleri deterministik olarak yapar:
-   - Tüm alt adımların `Doğrulandı` olduğunu ve `OZET.md`'nin 1–15 satır olduğunu doğrular; hedef `docs/arsiv/NN-kisa-ad/` zaten varsa üzerine yazmadan durur.
+   - Taşımadan önce (kuru çalıştırmada da) şunlardan biri varsa hiçbir dosyaya dokunmadan durur: `## Alt adımlar` bölümü yok, tablo boş veya satır biçimi bozuk; bir adım `Doğrulandı` değil; `OZET.md` 1–15 satır değil; "Aşama N kapanış kontrolü" kaydı yok; `sablon-kontrol.ps1` HATA veriyor; hedef `docs/arsiv/NN-kisa-ad/` zaten var.
    - `docs/aktif-asama/` klasörünü `docs/arsiv/NN-kisa-ad/` olarak taşır (Git varsa `git mv`).
    - `docs/kurallar/sablonlar/` altındaki boş dosyalarla yeni `docs/aktif-asama/` klasörünü açar.
    - Arşivlenen klasördeki dış bağlantılara `../` ekler, aktif ana belgelerdeki `aktif-asama/` ve `aşama` karar bağlantılarını günceller.

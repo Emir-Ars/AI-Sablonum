@@ -16,8 +16,19 @@ Henüz kayıt yok.
 - Değişen dosyalar:
 - Doğrulama: Çalıştırılan komut, gözlenen sonuç ve ilgili commit (varsa).
 - Başarısız / atlanan / çalıştırılamayan: Yoksa "yok".
+- İnceleme: Katman; yapıldı veya yapılamadı (neden); bulgu → sonuç. Katman Yok ise "yok".
+- Kapsam dışı bırakılan: Ne, neden ve yazıldığı ACIK_KONULAR.md satırı; yoksa "yok".
 - Sorun → çözüm: Yalnız gerçek hata olduysa; hata mesajı birebir.
 - Yarım kaldıysa: Kalan iş, engel ve devam noktası.
+```
+
+Kapanış kontrolü (arşivlemeden önce, bu aşamanın günlüğüne; `arsivle.ps1` arar):
+
+```text
+## yyyy-MM-dd HH:mm — Aşama 2 kapanış kontrolü
+- Testler: `docs/PROJE.md` "Test komutları"ndaki her komut ayrı satırda → geçti / kaldı / atlandı / çalıştırılamadı (sayılarla).
+- Kapanış ölçütleri: `PLAN.md` "Aşama kapanış ölçütleri"ndeki her ölçüt ayrı satırda → kanıt (kayıt, test veya dosya).
+- Açık kalan: devreden iş ve yazıldığı yer; yoksa "yok".
 ```
 
 Kapanış sonucu (`arsivle.ps1` bağlantı taraması ve kapanmış aşamanın commit/CI sonucu; arşiv değişmez):
