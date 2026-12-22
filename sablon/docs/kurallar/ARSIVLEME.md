@@ -18,7 +18,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
 - Kapanış özetini yazmak, `docs/kurallar/betikler/arsivle.ps1` ile klasörü taşımak, boş aşama klasörünü açmak, bağlantıları güncellemek ve `YOL_HARITASI.md` ile `DURUM.md` satırlarını güncellemek.
 - Dizinde "Yerine geçildi" olan kararların tam metnini `docs/arsiv/KARARLAR_ESKI.md` dosyasına taşımak ve dizindeki "Tam metin" bağlantısını güncellemek.
 
-Şunlar için kullanıcıya sorulur: yeni karar vermek veya bekleyen kararı ertelemek; kararın kapsamını kayıtta dayanağı olmadan "Proje geneli" yapmak; aşama kuralını proje geneline yaymak; emin olunmayan bilgiyi silmek veya taşımak; var olan arşiv klasörünün üzerine yazmak; "öner" denen düzenlemeler; sonraki aşamaya başlamak. Arşivleme yetkisi genel silme yetkisi değildir. Commit ve push ayrı onay ister.
+Şunlar için kullanıcıya sorulur: yeni karar vermek veya bekleyen kararı ertelemek; kararın kapsamını kayıtta dayanağı olmadan "Proje geneli" yapmak; aşama kuralını proje geneline yaymak; emin olunmayan bilgiyi silmek veya taşımak; var olan arşiv klasörünün üzerine yazmak; "öner" denen düzenlemeler; sonraki aşamaya başlamak. Arşivleme yetkisi genel silme yetkisi değildir. Commit ve push `docs/kurallar/GIT.md` "Ne zaman sorulur" tablosuna uyar.
 
 ## Adımlar
 
@@ -30,7 +30,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
    |---|---|
    | Karar (`aktif-asama/KARARLAR.md`) | Tam metni `aktif-asama/KARARLAR.md` içinden **keserek** `docs/KARARLAR.md` dosyasına taşı (numara değişmez); aşama dosyasında yalnız "K-003 — tam metni docs/KARARLAR.md içine taşındı" satırı kalır; dizinde kapsamı "Proje geneli", "Tam metin" sütununu `bu dosya` yap. Etkilemiyorsa `aşama` olarak bırak (`arsivle.ps1` bunu arşiv bağlantısına çevirir); "Durum" sütunu aynen kalır |
    | Elenen yaklaşım / tuzak (`GUNLUK.md`, `TASARIM.md`) | Başarısız olup gelecekte tekrar denenmemesi gereken önemli yaklaşımları `docs/KARARLAR.md` "Elenen yaklaşımlar ve tuzaklar" tablosuna tek satır ekle |
-   | Tasarım (`TASARIM.md`), kod yapısı, komut, veri biçimi, alan değişmezleri | `docs/PROJE.md` dosyasını gerçek kodla karşılaştır (doc-drift denetimi): eskimiş bilgiyi sil, yeni sözleşme/değişmezleri işle ve başındaki `Son doğrulanan commit` satırını güncelle |
+   | Tasarım (`TASARIM.md`), kod yapısı, komut, veri biçimi, alan değişmezleri | `docs/PROJE.md` dosyasını gerçek kodla karşılaştır (doc-drift denetimi; `sablon-kontrol.ps1` `[HARITA]` satırındaki dosyalardan başla): eskimiş bilgiyi sil, yeni sözleşme/değişmezleri işle ve başındaki `Son doğrulanan commit` satırını güncelle |
    | Açık kalan iş veya bilinen sınır (`PLAN.md` "Bilinen sınırlar" dahil) | Bileşene ait sınır `docs/PROJE.md`, proje düzeyi sınır ve açık işler `docs/ACIK_KONULAR.md` veya `docs/YOL_HARITASI.md` |
    | Aşama kuralı (`PLAN.md` "Aşama kuralları") | Bütün projede geçerli olacaksa (kullanıcı onayıyla) `AGENTS.md` "Projeye özel kurallar" |
    | Araştırma belgesi | İleride de kullanılacaksa `docs/arastirma/` altına taşı |
@@ -44,7 +44,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
    - `docs/PROJE.md`: yaklaşık 150 satırı geçiyorsa bileşenlere bölmeyi öner.
    - `AGENTS.md` ve `docs/kurallar/proje-*.md`: `docs/kurallar/betikler/sablon-kontrol.ps1` boyut uyarısı (`>16 KB` uyarı / `>22 KB` sınır) veriyorsa veya tekrar/çelişki varsa düzenleme öner.
    - `docs/arastirma/`: artık hiçbir kalan aşamayı ilgilendirmeyen belgeleri `docs/arsiv/00-hazirlik/` altına taşımayı öner.
-   - Kaynak kod: bu aşamada birden çok bağımsız sorumluluğu taşıyacak kadar büyüyen dosya veya biriken paralel tekrar varsa otomatik refactor yapma; bölme/sadeleştirme önerisini `docs/ACIK_KONULAR.md` dosyasına veya sonraki aşama adayına not et.
+   - Kaynak kod: bu aşamada birden çok bağımsız sorumluluğu taşıyacak kadar büyüyen dosya veya biriken paralel tekrar varsa otomatik refactor yapma; bölme/sadeleştirme önerisini `docs/ACIK_KONULAR.md` yan bulgularına yaz. Liste sonraki aşama planlanırken kullanıcıya sunulur (`PLANLAMA.md` "Aşama planı").
 
    Bu adımda yalnız durumu kesin olan bilgi taşınır/silinir; emin olunmayan her madde ve "öner" denen her düzenleme kullanıcıya sorulur.
 
@@ -69,7 +69,7 @@ Kullanıcının "aşamayı kapat" veya "arşivle" demesi şu işleri kapsar; her
    - `docs/DURUM.md`: baştan yaz (`Aktif aşama: Yok (Aşama N kapandı)`, `Güncel alt adım: Yok`, `Son yapılan` bölümüne özet bağlantısı, `Sonraki devam noktası`na sıradaki aşama araştırması ve kullanıcı seçiminin beklendiği notu).
    - Son kez `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\docs\kurallar\betikler\sablon-kontrol.ps1` çalıştırıp `HATA=0` olduğunu gör.
 
-7. **Commit öner.** Değişen ve taşınan dosyaların listesini ve Türkçe commit mesajını öner; onay gelince commit et (`docs/kurallar/GIT.md`).
+7. **Commit et.** `docs/kurallar/GIT.md` "Ne zaman sorulur" tablosuna göre commit ve push yap (ana daldaysa önce sor); değişen ve taşınan dosyaları özette listele.
 
 ## Hazırlık belgeleri
 

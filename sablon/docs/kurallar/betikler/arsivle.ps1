@@ -50,6 +50,22 @@ function Get-SectionContent {
     return $rest
 }
 
+# Aşağıdaki iki işlev sablon-kontrol.ps1 ile aynıdır; tabloyu iki betik de aynı okur.
+function Get-PlainValue {
+    # Biçim işaretlerini (ters tırnak, kalın, italik) ve bağlantı adresini atar, yazıyı bırakır.
+    param([string]$Value)
+    $text = [regex]::Replace($Value, '\[([^\]]*)\]\([^)]*\)', '$1')
+    return [regex]::Replace($text, '[`*\uE001]|(?<!\w)_+|_+(?!\w)', '').Trim()
+}
+
+function Split-TableLine {
+    # Satırı yazıldığı hâliyle hücrelere böler; satır içi koddaki ve "\|" ile yazılmış dikey çizgi hücre ayırmaz.
+    param([string]$Line)
+    $mark = [string][char]0xE000
+    $masked = [regex]::Replace($Line, '`[^`]*`|\\\|', { param($m) $m.Value.Replace('|', $mark) })
+    return @($masked.Trim('|') -split '\|' | ForEach-Object { $_.Replace($mark, '|').Trim() })
+}
+
 function Rewrite-MarkdownLinksOutsideCode {
     param(
         [string]$Text,
@@ -131,7 +147,7 @@ try {
         if (-not $line.StartsWith('|')) { continue }
         if (-not $headerSeen) { $headerSeen = $true; continue }
         if (-not $sepSeen -and $line -match '^\|[\s:-]+(\|[\s:-]+)*\|?$') { $sepSeen = $true; continue }
-        $cells = @($line.Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
+        $cells = @(Split-TableLine $line | ForEach-Object { Get-PlainValue $_ })
         # Eksik sütunlu satır sessizce atlanmaz; tamamlanma doğrulanamaz.
         if ($cells.Count -lt 7) { $incomplete.Add('biçimi bozuk satır: ' + $line); continue }
         $stepCount++
@@ -225,8 +241,8 @@ try {
                 if ($lines[$idx] -match '^## Karar dizini\s*$') { $inDizin = $true; continue }
                 if ($inDizin -and $lines[$idx] -match '^##\s+') { $inDizin = $false; continue }
                 if ($inDizin -and $lines[$idx].Trim().StartsWith('|')) {
-                    $cells = @($lines[$idx].Trim().Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
-                    if ($cells.Count -ge 5 -and $cells[0] -cmatch '^K-\d{3,}$' -and $cells[2] -match $scopePattern -and $cells[4] -ieq 'aşama') {
+                    $cells = @(Split-TableLine $lines[$idx].Trim())
+                    if ($cells.Count -ge 5 -and (Get-PlainValue $cells[0]) -cmatch '^K-\d{3,}$' -and $cells[2] -match $scopePattern -and -not $cells[4].Contains('](') -and (Get-PlainValue $cells[4]) -ieq 'aşama') {
                         $cells[4] = '[arşiv](arsiv/' + $arsivName + '/KARARLAR.md)'
                         $lines[$idx] = '| ' + ($cells -join ' | ') + ' |'
                         $counter.Count++

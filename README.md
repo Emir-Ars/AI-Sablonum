@@ -6,7 +6,7 @@ Ortak kurallar proje kökündeki `AGENTS.md` dosyasındadır. Codex ve Google An
 
 Hedefler:
 - **Bağlamı küçük tutma:** her oturumda kısa kurallar, durum notu ve planın yalnız başlangıç bölümü ile ilgili adımları okunur; ayrıntılı rehberler yalnız ilgili işte okunur.
-- **Düzenli ilerleme:** genel plan → aşama planı → alt adım; ajan yalnız senin yetkilendirdiğin adımı veya adım aralığını uygular.
+- **Düzenli ilerleme:** genel plan → aşama planı → alt adım; ajan yalnız senin yetkilendirdiğin adımı veya adım aralığını uygular ve başladığı işi test, kayıt, commit ve push dahil bitirir. Ana dala eklemeden önce sana sorar.
 - **Unutmama:** kayıtlar iş sırasında (adım bitince, karar değişince, iş durunca) repo dosyalarına yazılır; sohbet veya araç değişse de son kayıt noktasından devam edilir.
 - **Eski aşamaları okumama:** biten aşama arşive taşınır, kalıcı bilgisi ana belgelere aktarılır.
 
@@ -55,16 +55,23 @@ Uyarı: projen `docs/` klasörünü MkDocs, Docusaurus veya GitHub Pages gibi bi
 
 ```json
 {
+  "attribution": { "commit": "", "pr": "" },
   "permissions": {
     "allow": [
       "Bash(git status *)",
       "Bash(git log *)",
-      "Bash(git diff *)"
+      "Bash(git diff *)",
+      "PowerShell(git status *)",
+      "PowerShell(git log *)",
+      "PowerShell(git diff *)"
     ],
     "deny": [
       "Bash(git push --force *)",
       "Bash(git reset --hard *)",
       "Bash(git clean *)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
       "Read(./.env)",
       "Read(./.env.*)"
     ]
@@ -72,8 +79,11 @@ Uyarı: projen `docs/` klasörünü MkDocs, Docusaurus veya GitHub Pages gibi bi
 }
 ```
 
-- `allow` listesine projenin yerel test komutunu da ekleyebilirsin (ör. `Bash(npm run test *)`); komutu projene göre sen yaz.
-- Bash kuralları komut metnini eşler: belgeye göre `git -C . push` gibi farklı yazılmış bir komut `Bash(git push *)` kuralına uymaz. Bu liste ek bir güvenlik katmanıdır, tek başına kesin engel değildir. `git push --force` yerine `-f` kısaltmasını ayrıca yasaklamak istersen `Bash(git push -f *)` ekle.
+- **Windows'ta kuralları iki araç için de yaz.** Claude Code komutları Bash ve PowerShell araçlarıyla çalıştırır; `Bash(...)` kuralı PowerShell'de çalışan komutu kısıtlamaz. Git Bash kurulu Windows'ta yalnız `Bash(...)` yasağı yazarsan PowerShell aracı o oturumda kapanır; `PowerShell(...)` eşini eklemek aracı hem açık tutar hem korur ([araç belgesi](https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool)).
+- `attribution` satırı commit ve birleştirme isteği metnine yapay zekâ imzası eklenmesini araç düzeyinde kapatır ([ayar listesi](https://code.claude.com/docs/en/settings-reference#attribution)).
+- Şablon ana dala eklemeden önce ajanın sana sormasını ister. Aracın da ayrıca sormasını istersen `permissions` içine `"ask": ["Bash(git merge *)", "PowerShell(git merge *)", "Bash(git push * main)", "PowerShell(git push * main)"]` ekle; dal adı yazılmamış yalın `git push` bu kurala uymaz.
+- `allow` listesine projenin yerel test komutunu da ekleyebilirsin (ör. `Bash(npm run test *)` ve `PowerShell(npm run test *)`); komutu projene göre sen yaz.
+- Bu kurallar komut metnini eşler: belgeye göre `git -C . push` gibi farklı yazılmış bir komut `Bash(git push *)` kuralına uymaz. Bu liste ek bir güvenlik katmanıdır, tek başına kesin engel değildir. `git push --force` yerine `-f` kısaltmasını ayrıca yasaklamak istersen `Bash(git push -f *)` ve `PowerShell(git push -f *)` ekle.
 - `Read(...)` ve `Edit(...)` yasakları Claude'un dosya araçlarına ve tanıdığı dosya komutlarına (ör. `cat`, `head`) uygulanır; dosya adını vermeden okuyan komutlara (ör. `grep -r`) ve dosyayı kendisi açan betiklere (Python, Node) uygulanmaz. Codex bu dosyayı okumaz. Ajanın hiç okumaması gereken veri için kod içinde erişim kontrolü ve test kullan; işletim sistemi düzeyinde koruma için aracın sandbox ayarına bak ([belge](https://code.claude.com/docs/en/permissions)). Belgeye göre Claude Code yerel Windows'ta komutları sandbox'sız çalıştırır ([sandbox belgesi](https://code.claude.com/docs/en/sandboxing)).
 
 **Codex.** Onay ve sandbox ayarları `config.toml` dosyasında yapılır: kullanıcı düzeyinde `~/.codex/config.toml`, proje düzeyinde `.codex/config.toml` (yalnız güvenilen projelerde yüklenir). İlgili anahtarlar `approval_policy` (ör. `"on-request"`) ve `sandbox_mode` (ör. `"workspace-write"`) anahtarlarıdır. Geçerli değerlerin tam listesini [Codex belgesinden](https://developers.openai.com/codex/config-basic) kontrol et; bu README'de yalnız belgede örnek olarak geçenler anılmıştır.
@@ -126,7 +136,7 @@ v0.3.3 değişiklikleri `AGENTS.md` ortak kısmında ve `docs/kurallar/` rehberl
 - `PLAN.md` "Başlangıç" bölümünden commit/CI kimliğini ve test sayısını çıkar; bunlar `GUNLUK.md`'de kalır. "Doğrulandı" satırları da artık commit kimliği taşımaz; eski satırlara dokunmak gerekmez.
 - `PLAN.md` "Başlangıç" bölümüne "Plan anındaki son karar: K-xxx" satırını ekle. Eski plan için o anki son K-numarasını yaz; daha önceki kararlar adımların "İlgili kaynaklar" sütunundan bulunur. (v0.3.4'te bu bilgi adım satırına taşındı; aşağıdaki v0.3.4 notuna bak.)
 - Etkin `PLAN.md`, `TASARIM.md` ve `GUNLUK.md` başlık açıklamalarını `docs/kurallar/sablonlar/` altındaki yeni hâlleriyle değiştir.
-- Projede CI varsa ajan ilk push'ta CI'ı kendisinin okuyup okumayacağını sorar ve cevabını "Projeye özel kurallar" bölümüne yazar. Bu kural zaten varsa soru tekrar sorulmaz.
+- Projede CI varsa ajan ilk push'ta CI'ı kendisinin okuyup okumayacağını sorar ve cevabını "Projeye özel kurallar" bölümüne yazar. Bu kural zaten varsa soru tekrar sorulmaz. (v0.5.0'da bu soru kalktı: ajan sonucu sormadan kendisi okur.)
 
 v0.3.4 değişiklikleri de `AGENTS.md` ortak kısmında ve `docs/kurallar/` rehberlerindedir; güncelleyici bunları yeniler. Dolu belgelerde isteğe bağlı olanlar:
 
@@ -173,18 +183,26 @@ v0.4.3 ile kolaya kaçma, en az dosyaya dokunma, taslağa körü körüne uyma v
 - **Sınır:** Mekanik denetim beyanın doğruluğunu değil varlığını zorlar; yanlış beyan inceleme ve sabit alanlı özette görünür olur.
 - **Dolu projelerde güncelleme:** `guncelle.ps1 -Uygula` `AGENTS.md` ortak kısmını ve değiştirilmemiş rehber/şablon dosyalarını yeniler. Güncellemeden sonra etkin planda `HATA [TASARIM]` / `[GUNLUK]` / `[INCELEME]` çıkabilir; ajana eksik "Kapsam taraması", doğrulama kaydı ve `İnceleme:` satırlarını listelet, onayınla ekletebilirsin. Arşivlemeden önce "Aşama N kapanış kontrolü" kaydı gerekir.
 
+v0.5.0 ile ajan başlatılan işi sonuna kadar götürür, önceki sadeleştirmede kaybolan korumalar geri gelir ve geçmiş, hiçbir kayıt silinmeden konusuna göre bulunur:
+- **Daha az izin sorusu (`AGENTS.md` §1, `GIT.md` "Ne zaman sorulur"):** "3.1.1'i uygula" dediğinde ajan kodu, testi, gereken incelemeyi, kaydı ve çalışma dalına commit ile push'u yeniden sormadan bitirir; varsa CI sonucunu kendisi okur. Ana dala (`main`/`master`) commit ve push, her birleştirme, dal silme, yıkıcı komut ve canlı yayını başlatan push yine sana sorulur. Doğrudan ana dalda çalışan projede ajan iş bitince tek soru sorar. Planı beğenmen uygulama izni değildir; uygulamayı yine sen başlatırsın.
+- **Geri gelen korumalar (`AGENTS.md`):** plan kodla çelişirse çözüm uydurmadan durma; kendi önerisini senin kararın gibi yazmama; eskimiş veya çelişen kaydı uygulamadan önce bildirme; silmeden önce kullanıldığı yerleri arama; dosyaları sorumluluğuna göre düzenleme; bağlamda duran güncel dosyayı yeniden okumama; teknik terimi ilk geçtiğinde açıklama.
+- **Planlama (`PLANLAMA.md`, `TASARIM.md`):** Plan özeti iki yeni alan taşır: hangi eski kararın ve kodun sınandığı, neden korunduğu veya değişmesi gerektiği; hangi varsayımlara dayanıldığı ve bunların nasıl doğrulanacağı. Aşama planında hız, hata kaydı, geri dönüş, eski veri ve kullanım kolaylığı sorulur; ilgisiz olan geçilir. `ACIK_KONULAR.md`'de biriken yan bulgular her yeni aşama planlanırken sana sunulur; seçtiklerin aşamanın ilk alt adımı olur.
+- **Geçmişi bulma (`KARARLAR.md`, `PROJE.md`):** Karar dizinine `Konu` sütunu eklendi. Ajan işin konusunu taşıyan, `genel` olan ve konusu boş satırları okur; eski kayıtlar olduğu gibi kalır. `sablon-kontrol.ps1`, proje haritası güncellenmeden commit edilen dosyaları `BİLGİ [HARITA]` satırında listeler; bu satır hata veya uyarı sayılmaz.
+- **Betikler:** `sablon-kontrol.ps1` boş bırakılmış "Kapsam taraması"nı, `Zorunlu` adımda "yapılmadı" yazan ya da yalnız katman adı taşıyan inceleme kaydını ve son test sonucu başarısız olan `Doğrulandı` adımı `HATA` sayar; yapılıp yapılmadığı anlaşılmayan inceleme kaydına `UYARI` verir. Kalın yazı, ters tırnak, `*` madde işareti veya hücre içi bağlantı yüzünden dürüst kaydı reddetmez. Başarısız sonucu sen kabul ettiysen ajan sonucun satırına karar numarasını (`K-xxx`) yazar. `arsivle.ps1` tabloyu aynı biçimde okur ve `Konu` sütununu korur.
+- **Dolu projelerde güncelleme:** `guncelle.ps1 -Uygula` `AGENTS.md` ortak kısmını ve değiştirilmemiş rehber, şablon ve betikleri yeniler. Dolu `KARARLAR.md` değişmez; `Konu` sütunu olmayan satırlar "konusu boş" sayılır ve bugünkü gibi okunur. Sütunu istersen ajana "karar dizinine Konu sütununu ekle, önce konu listesini göster" de. Her commit veya push'ta durmayı isteyen özel kuralın varsa o geçerli kalır; yeni düzeni istiyorsan o kuralı değiştir. Ortak kısım yaklaşık 2 KB büyüdü; uzun özel kuralı olan projede 16 KB uyarısı çıkabilir.
+
 ## Kurulan dosyalar
 
 ```text
 ProjeAdi/
-├── AGENTS.md                 Ortak kurallar (~8 KB harita; Codex ve Antigravity doğrudan okur)
+├── AGENTS.md                 Ortak kurallar (~10 KB harita; Codex ve Antigravity doğrudan okur)
 ├── CLAUDE.md                 @AGENTS.md (Claude aynı kuralları okur)
 ├── GEMINI.md                 @AGENTS.md (Gemini CLI ve Code Assist aynı kuralları okur)
 ├── .ai-sablon/kurulum.json   Kurulan sürüm ve dosya özetleri
 └── docs/
     ├── DURUM.md              Şu an neredeyiz (≤30 satır, oturum başında ilk okunan)
     ├── YOL_HARITASI.md       Ana aşamalar ve durumları
-    ├── KARARLAR.md           Karar dizini + elenen yaklaşımlar + proje geneli kararlar
+    ├── KARARLAR.md           Konulu karar dizini + elenen yaklaşımlar + proje geneli kararlar
     ├── ACIK_KONULAR.md       Bekleyen kararlar, proje düzeyi sınırlar, kapsam dışı yan bulgular
     ├── PROJE.md              Kodun güncel haritası, komutlar, sözleşmeler, alan değişmezleri
     ├── arastirma/            Genel araştırma belgelerin
@@ -202,7 +220,7 @@ ProjeAdi/
         ├── GIT.md            Commit ve push ayrıntıları
         ├── WINDOWS.md        PowerShell ve dosya kodlaması
         ├── betikler/         Proje-içi deterministik PowerShell 5.1 betikleri
-        │   ├── sablon-kontrol.ps1  Boyut, satır, kırık bağlantı, karar/plan ve BOM denetimi
+        │   ├── sablon-kontrol.ps1  Boyut, satır, kırık bağlantı, karar/plan/günlük ve BOM denetimi, eskimiş harita bilgisi
         │   └── arsivle.ps1         Aşama taşıma, boş şablon açma ve bağlantı onarımı
         └── sablonlar/        Yeni aşama için boş PLAN/TASARIM/KARARLAR/GUNLUK
 ```
@@ -215,8 +233,8 @@ ProjeAdi/
 | Aşamaya başlarken | O aşamanın araştırma belgelerini `docs/aktif-asama/arastirma/` altına koy | "2. aşamayı başlat: araştırmayı oku, alt adımları planla, uygulama yapma." |
 | Alt adımı planla | Ajan `3.1.1`, `3.1.2` … satırlarını aynı `PLAN.md` dosyasına kaydeder. Uygulayan ajanın tahmin yürütmemesi için teknik ayrıntıyı (dosyalar, arayüzler, uç durumlar, testler) `TASARIM.md` dosyasına yazar ve durur | "3.1'i planla." |
 | Yalnız sohbette değerlendir | Ajan önerdiği alt adımları sohbette gösterir | "3.1'i sohbette değerlendir, dosyaya yazma." |
-| Uygulama | Tek satır seç. Ajan doğrudan o satırı uygular ve doğrular | "3.1.1'i uygula." |
-| Uygulama (aralık) | Birden fazla satırı birlikte yetkilendir. Araya commit, push, birleştirme veya dal silme girerse ajan o işlemden sonra durur | "3.1.1–3.1.2'yi uygula." |
+| Uygulama | Tek satır seç. Ajan o satırı uygular, doğrular, kaydeder ve çalışma dalına commit ile push'u yapar; ana dala eklemeden önce sorar | "3.1.1'i uygula." |
+| Uygulama (aralık) | Birden fazla satırı birlikte yetkilendir. Ajan aradaki adımlarda durmaz; ana dala ekleme, birleştirme veya dal silme gerekirse sorar | "3.1.1–3.1.2'yi uygula." |
 | Küçük düzeltme | Plan açmadan küçük iş iste | "README'deki yazım hatasını düzelt." |
 | Yeni kural | Çalışırken söyle | "Bundan sonra bütün tarihler UTC olsun, kurallara ekle." |
 | Oturum sonu / araç değişimi | Son kontrolü yaptır | "Kayıtları son kez kontrol et, DURUM.md'yi güncelle." |
@@ -228,7 +246,7 @@ Araç yalnız sohbet içinde plan sunabiliyorsa ajan teslimatın aktif plana yaz
 ## Hafıza ve kayıt
 
 - **Ne zaman yazılır:** ajan kayıtları oturum sonunu beklemeden günceller: alt adım bitince, doğrulama sonucu değişince, önemli karar veya kapsam değişince, iş durunca, senden yanıt beklemeye başlayınca ve uzun işte pahalı bir ara sonuç çıkınca. Her komut için ayrı kayıt açılmaz. Ani kesintide son kayıt noktasından sonraki iş kaybolabilir.
-- **Ne okunur:** yeni oturumda `DURUM.md`, `PLAN.md` başlangıç bölümü, aşama kuralları ve güncel adım; aynı sohbette yalnız değişen bilgi. Günlük ve arşiv aranır, baştan sona okunmaz. Okuma rehberi başlangıç noktasıdır: ajan önce göreve işaret eden en dar kaynağı okur; kaynak eksikse, başka belgeye gönderiyorsa veya kodla çelişiyorsa ilgili kodu, kararı ya da arşiv bölümünü (güncel belgeden arşive verilen bağlantı dahil) izin istemeden kendisi izler.
+- **Ne okunur:** yeni oturumda `DURUM.md`, `PLAN.md` başlangıç bölümü, aşama kuralları ve güncel adım; aynı sohbette yalnız değişen bilgi. Karar dizininde işin konusunu taşıyan, `genel` olan ve konusu boş satırlar okunur. Günlük ve arşiv aranır, baştan sona okunmaz. Okuma rehberi başlangıç noktasıdır: ajan önce göreve işaret eden en dar kaynağı okur; kaynak eksikse, başka belgeye gönderiyorsa veya kodla çelişiyorsa ilgili kodu, kararı ya da arşiv bölümünü (güncel belgeden arşive verilen bağlantı dahil) izin istemeden kendisi izler.
 - **Bağlam ve token:** bir dosyayı bir kez okumak, sonraki isteklerde sıfır bağlam veya token maliyeti anlamına gelmez; okunan metin sohbet bağlamında kalır ve `AGENTS.md` her oturumda yeniden yüklenir. Bu yüzden sürekli yüklenen kurallar kısa tutulur. Gerçek tasarruf ölçülmedi; ölçmek için aracın kendi bağlam göstergesini kullanabilirsin (ör. Claude Code'da `/context`).
 - **Hafıza nerede:** bu şablon reposu yalnız boş başlangıç belgelerini tutar. Her proje kendi hafızasını (`docs/` altındaki durum, plan, günlük ve kararlar) kendi reposunda saklar. `.ai-sablon/kurulum.json` ilerleme günlüğü değildir; yalnız kurulan şablon sürümünü ve dosya özetlerini güncelleyici için tutar.
 
@@ -240,11 +258,11 @@ Araç yalnız sohbet içinde plan sunabiliyorsa ajan teslimatın aktif plana yaz
 | 2. Yerel commit oluşturuldu | Yerel Git geçmişinde; GitHub'da henüz yok | `git log` commit'i gösterir; `git status -sb` "ahead" der |
 | 3. GitHub'a push edildi | Uzak depoda | Push çıktısı başarılıdır ve `git ls-remote origin <dal>` yerel commit kimliğini gösterir |
 
-Commit ve push ayrı onay ister; otomatik commit, push veya gizli yedekleme yoktur. Ajan push sonucunu kontrol etmeden "GitHub'a kaydedildi" demez.
+Başlattığın adımın çalışma dalına commit ve push'u o adımın parçasıdır; ana dala commit ve push, birleştirme ve dal silme ayrıca sorulur. Zamanlanmış veya kancayla çalışan otomatik commit, push ya da gizli yedekleme yoktur. Ajan push sonucunu kontrol etmeden "GitHub'a kaydedildi" demez.
 
 ## Biten aşama nasıl ayrılır?
 
-Aşama kapanırken ajan `docs/kurallar/ARSIVLEME.md` adımlarını uygular. "Aşamayı kapat" demen kapanışın mekanik işlerini (kararlaştırılmış bilgiyi aktarma, özet, taşıma, bağlantı düzeltme, boş aşama açma) kapsar; bunlar için tek tek onay istenmez. Yeni karar, emin olunmayan bilgiyi silme, arşivin üzerine yazma ve sonraki aşamaya başlama sana sorulur; commit ve push ayrı onaydır.
+Aşama kapanırken ajan `docs/kurallar/ARSIVLEME.md` adımlarını uygular. "Aşamayı kapat" demen kapanışın mekanik işlerini (kararlaştırılmış bilgiyi aktarma, özet, taşıma, bağlantı düzeltme, boş aşama açma) kapsar; bunlar için tek tek onay istenmez. Yeni karar, emin olunmayan bilgiyi silme, arşivin üzerine yazma ve sonraki aşamaya başlama sana sorulur; commit ve push `GIT.md` "Ne zaman sorulur" tablosuna uyar (ana dalda önce sorulur).
 
 1. Bütün testleri çalıştırır, kapanış ölçütlerini kontrol eder.
 2. Sonraki aşamaları etkileyen her şeyi ana belgelere taşır: kararların tam metnini `docs/KARARLAR.md`, kod/komut/veri biçimi bilgisini `docs/PROJE.md`, açık işleri `docs/ACIK_KONULAR.md` ve `docs/DURUM.md`. Emin olmadığını sana sorar.
@@ -279,4 +297,4 @@ Kapanış commit'inin CI sonucu arşivlemeden sonra gelirse arşiv yeniden açı
 | `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini Git geçmişiyle karşılaştırır (tam geçmiş gerekir) |
 | `gorseller/akis.svg` | Akış görseli |
 
-Sürüm 0.4.3, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.
+Sürüm 0.5.0, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.

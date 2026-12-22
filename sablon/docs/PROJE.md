@@ -1,6 +1,6 @@
 # Proje bilgisi
 
-> Kodun **şu anki** hâli için önbellek harita (tek gerçek kaynak kod ve testlerdir; çelişkide kod esas alınır). Davranış, komut veya yapı değiştiğinde ilgili bölüm yeniden yazılır, eskimiş bilgi silinir ve `Son doğrulanan commit` güncellenir. Dosya yaklaşık 150 satırı geçerse kullanıcı onayıyla bileşen dosyalarına (`docs/proje/<bileşen>.md`) bölünür.
+> Kodun **şu anki** hâli için önbellek harita (tek gerçek kaynak kod ve testlerdir; çelişkide kod esas alınır). Davranış, komut veya yapı değiştiğinde ilgili bölüm yeniden yazılır ve eskimiş bilgi silinir. `Son doğrulanan commit`, haritanın bütünü kodla karşılaştırıldığında güncellenir (en geç aşama kapanışında). O commit'ten sonra haritaya dokunmadan değişen dosyaları `sablon-kontrol.ps1` `[HARITA]` satırında listeler: listedekiler için koda bakılır, kalanı için bütün proje yeniden okunmaz. Dosya yaklaşık 150 satırı geçerse kullanıcı onayıyla bileşen dosyalarına (`docs/proje/<bileşen>.md`) bölünür.
 
 - Son doğrulanan commit: Henüz yok.
 

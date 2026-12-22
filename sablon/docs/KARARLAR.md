@@ -13,9 +13,12 @@ Geçerlilik ile saklandığı yer ayrı sütunlardadır; arşivleme yalnız "Tam
 - **Durum** (geçerlilik): `Geçerli`, `Kısmen değişti: K-xxx`, `Yerine geçildi: K-xxx`.
 - **Tam metin** (yer): `bu dosya`, `aşama` (aşama kapanmadıysa `aktif-asama/KARARLAR.md`) veya arşiv bağlantısı (`arsiv/NN-ad/KARARLAR.md` ya da `arsiv/KARARLAR_ESKI.md`).
 - **Kapsam** yalnız `Proje geneli` veya `Aşama N` olur.
+- **Konu:** kararın dokunduğu bileşen veya konu, kısa ve küçük harfle (ör. `ödeme`, `arayüz`). Birden fazlaysa virgülle ayrılır; her işi ilgilendiriyorsa `genel` yazılır. Yeni ad açmadan önce dizinde kullanılan adlara bak, aynı konuya iki ad verme.
 
-| No | Başlık | Kapsam | Durum | Tam metin |
-|---|---|---|---|---|
+Bir işten önce dizinde o işin konusunu taşıyan, `genel` olan ve konusu boş satırlar okunur. Konusu boş satır "henüz etiketlenmedi" demektir; atlanmaz.
+
+| No | Başlık | Kapsam | Durum | Tam metin | Konu |
+|---|---|---|---|---|---|
 
 ## Elenen yaklaşımlar ve tuzaklar
 
@@ -29,8 +32,8 @@ Denenip başarısız olan veya bilinçli olarak elenen yaklaşımların tek sat�
 Dizin satırı örneği (dizinde K-004 → K-012, K-012 kaydında "Önceki karar: K-004"):
 
 ```text
-| K-004 | Örnek eski karar | Aşama 1 | Yerine geçildi: K-012 | [arşiv](arsiv/01-ad/KARARLAR.md#k-004--2026-01-05--örnek-eski-karar) |
-| K-012 | Örnek yeni karar | Proje geneli | Geçerli | bu dosya |
+| K-004 | Örnek eski karar | Aşama 1 | Yerine geçildi: K-012 | [arşiv](arsiv/01-ad/KARARLAR.md#k-004--2026-01-05--örnek-eski-karar) | ödeme |
+| K-012 | Örnek yeni karar | Proje geneli | Geçerli | bu dosya | ödeme, arayüz |
 ```
 
 Tam metin kaydı:

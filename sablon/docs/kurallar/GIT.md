@@ -1,14 +1,25 @@
 # Git işlemleri
 
-Bu dosya commit önerirken, commit, push, birleştirme veya dal silme yaparken ve push sonrası CI kontrolünde okunur. Yalnız `git status` veya `git log` bakmak için okunmaz. Kırmızı çizgiler (`git add .` yasağı, dosyaları tek tek ekleme ve `.gitignore`, ayrı commit, push, birleştirme ve dal silme onayı, `--force`/`reset --hard`/`clean`, yapay zekâ imzası yasağı) `AGENTS.md` içindedir.
+Bu dosya commit, push, birleştirme veya dal silme yaparken ve push sonrası CI kontrolünde okunur. Yalnız `git status` veya `git log` bakmak için okunmaz. Kırmızı çizgiler (`git add .` yasağı, dosyaları tek tek ekleme ve `.gitignore`, önce sorulacak işlemler, `--force`/`reset --hard`/`clean`, yapay zekâ imzası yasağı) `AGENTS.md` içindedir.
+
+## Ne zaman sorulur
+
+| İşlem | Kural |
+|---|---|
+| Çalışma dalına (ana dal dışındaki dal) commit ve push | Başlatılan işin parçasıdır, sorulmaz. Aralıkta her adım kendi commit'iyle biter |
+| Ana dala (`main`/`master`) commit ve push | İş bitince dosya listesi ve commit mesajıyla birlikte tek soruda sorulur; aralıkta soru sonda, bir kez sorulur |
+| Birleştirme, dal silme, yıkıcı komut | Her zaman sorulur |
+| Canlı yayını (deploy) başlatan push | Hangi dalda olursa olsun önce sorulur |
+
+Onay yalnız adını taşıdığı işi kapsar. Birkaç işlem tek soruda adlarıyla sorulabilir ("birleştirip çalışma dalını sileyim mi?"). Proje ana dalda çalışıyorsa adımlar için çalışma dalı önerebilirsin; o zaman yalnız birleştirme sorulur.
 
 ## Commit
 
-1. İlgili doğrulamaları ve `docs/kurallar/betikler/sablon-kontrol.ps1` kontrolünü çalıştır.
-2. Değişen dosya listesini ve Türkçe commit mesajını öner. Liste, kodla birlikte değişen hafıza belgelerini (`DURUM.md`, `PLAN.md`, `GUNLUK.md`, kararlar, `PROJE.md`) de içerir.
-3. Kullanıcı onayından sonra yalnızca bu adımda değişen dosyaları tek tek ekle (`git add .` / `git add -A` kullanılmaz); `.gitignore` kapsamındaki dosya commit'e katılmaz.
+1. İlgili doğrulamaları ve `docs/kurallar/betikler/sablon-kontrol.ps1` kontrolünü çalıştır. Kırmızı test, yapılmamış `Zorunlu` inceleme veya bu işten kaynaklanan `HATA` varken commit etme; düzelt ya da bildir.
+2. Değişen dosya listesini ve Türkçe commit mesajını hazırla. Liste, kodla birlikte değişen hafıza belgelerini (`DURUM.md`, `PLAN.md`, `GUNLUK.md`, kararlar, `PROJE.md`) de içerir. Kullanıcının veya başka oturumun bu işe ait olmayan değişikliği dışarıda kalır ve bildirilir.
+3. Yalnızca bu adımda değişen dosyaları tek tek ekle (`git add .` / `git add -A` kullanılmaz); `.gitignore` kapsamındaki dosya commit'e katılmaz. `git diff --staged` ile gözden geçir: gizli bilgi, geçici dosya veya ilgisiz değişiklik kalmasın.
 4. Türkçe mesajı proje dışındaki geçici bir klasörde (ör. `$env:TEMP`) BOM'suz UTF-8 dosyaya yaz, `git commit -F <dosya>` ile kullan ve commit sonrası geçici dosyayı sil (çalışma ağacında bırakma).
-5. Sonucu `git log --oneline -1` ve `git status --short` ile gözle; commit kimliğini bildir.
+5. Sonucu `git log --oneline -1` ve `git status --short` ile gözle; commit kimliğini ve dosya listesini özette bildir.
 
 Kullanıcı commit kapsamını daraltırsa dışarıda kalan önemli kayıtları (ör. güncellenmiş `PLAN.md`) bildir; kendiliğinden ekleme.
 
@@ -16,8 +27,8 @@ Git "LF will be replaced by CRLF" uyarısı veriyorsa `docs/kurallar/WINDOWS.md`
 
 ## Git işleminden sonra durma
 
-- Commit, push, birleştirme veya dal silmeden sonra dur (`AGENTS.md` §1.2). "Dur", sonraki plan adımına geçmemek demektir. Git işleminin kendi kontrolü (push doğrulaması, izin varsa CI okuma) ve kaydı tamamlanır.
-- Kalan aralık yetkili kalır; kullanıcının devam mesajı kalan aralığı sürdürür. "Commit et ve 2.4'e geç" gibi tek mesaj, hem işlemi hem devamı kapsar.
+- Adımın commit'i, push'u, bunların kontrolü (push doğrulaması, CI okuma) ve kaydı adımın parçasıdır. Adım bitince yetkili aralık sürüyorsa sonraki adıma geç; kapsam bittiyse sonucu bildirip dur (`AGENTS.md` §1.2). "Dur", sonraki plan adımına geçmemek demektir.
+- Birleştirme veya dal silmeden sonra dur; bu onaylar sonraki adıma başlama izni değildir. Kalan aralık yetkili kalır, kullanıcının devam mesajı onu sürdürür. "Birleştir ve 2.4'e geç" gibi tek mesaj, hem işlemi hem devamı kapsar.
 
 ## Birleştirme ve dal silme
 
@@ -27,7 +38,7 @@ Git "LF will be replaced by CRLF" uyarısı veriyorsa `docs/kurallar/WINDOWS.md`
 
 ## Push
 
-- Push ayrı onay ister; commit onayı push onayı değildir.
+- Çalışma dalına push işin parçasıdır; ana dala push önce sorulur ("Ne zaman sorulur").
 - Push çıktısını kontrol et; `git ls-remote origin <dal>` çıktısındaki kimlik yerel `git rev-parse HEAD` ile aynı olmalı (`git status -sb` yalnız yerel izleme dalını gösterir). Bunu görmeden "GitHub'a kaydedildi" deme.
 - Push reddedilirse veya sonucu kontrol edilemezse bunu açıkça yaz; `--force` ile aşma.
 
@@ -35,7 +46,7 @@ Git "LF will be replaced by CRLF" uyarısı veriyorsa `docs/kurallar/WINDOWS.md`
 
 Projede CI (push'ta çalışan otomatik denetim) varsa uygulanır; yoksa bu bölüm atlanır.
 
-- **İzin:** CI sonucunu okumak ağa erişimdir. Projede kural yoksa ilk push'ta sor: ajan salt okunur komutla (ör. `gh run list`, `gh run view`) kendisi mi bakacak, sonucu kullanıcı mı iletecek? Cevabı `AGENTS.md` "Projeye özel kurallar" bölümüne tek madde olarak yaz. İzin yoksa veya CI okunamıyorsa sonucu kullanıcıdan iste.
+- **Okuma:** Sonucu salt okunur komutla (ör. `gh run list`, `gh run view`) kendin oku; ayrıca sorulmaz. Koşu sürüyorsa sık sorgulama; tek bekleme komutu (`gh run watch`) kullan veya adımı "Doğrulama bekliyor" bırakıp bildir. CI okunamıyorsa sonucu kullanıcıdan iste. Projeye özel kural başka türlü diyorsa ona uyulur.
 - **Yalnız okuma:** İş akışını başlatma, yeniden çalıştırma ve CI ayarını değiştirme ayrıca onay ister.
 - **Sonuç:** CI sonucu gözlenmeden "CI geçti" yazılmaz.
   - Adımın doğrulaması CI'ı içeriyorsa (`PLAN.md` "Doğrulama" sütunu), adım yeşil sonuç görülene kadar "Doğrulama bekliyor" kalır.
@@ -53,4 +64,4 @@ Projede CI (push'ta çalışan otomatik denetim) varsa uygulanır; yoksa bu böl
 | Yerel commit oluşturuldu | Yerel Git geçmişinde; uzak depoda yok |
 | Push edildi | Uzak depoda; ancak push sonucu gözlendiyse böyle bildirilir |
 
-Otomatik commit, otomatik push veya gizli yedekleme kurulmaz.
+Zamanlanmış veya kancayla çalışan otomatik commit/push ya da gizli yedekleme kurulmaz.

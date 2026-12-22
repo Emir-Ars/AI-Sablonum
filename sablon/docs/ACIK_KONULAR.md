@@ -17,6 +17,6 @@ Bileşene özgü teknik sınırlar `docs/PROJE.md` dosyasındadır; burada yaln�
 
 ## Sonraki aşamalara devreden notlar ve yan bulgular
 
-Bir aşamada fark edilen ama o aşamanın işi olmayan, ilgili aşama planlanırken okunacak notlar ve kapsam dışı teknik borçlar. İlgili aşama kapanınca satır ya karara/plana dönüşür ya da silinir. Satır biçimi: `- [3.1 planlama] Bulgu — yer (dosya/test) — neden kapsam dışı`.
+Bir aşamada fark edilen ama o aşamanın işi olmayan notlar ve kapsam dışı teknik borçlar. Her yeni aşama planlanırken bu liste kullanıcıya sunulur; seçtikleri aşamanın ilk alt adımı olur, seçmedikleri burada kalır (`docs/kurallar/PLANLAMA.md` "Aşama planı"). Satır yalnız iş yapılınca, karara veya plana dönüşünce ya da kullanıcı vazgeçince silinir; nedeni günlüğe yazılır. Satır biçimi: `- [3.1 planlama] Bulgu — yer (dosya/test) — neden kapsam dışı`.
 
 - Henüz yok.

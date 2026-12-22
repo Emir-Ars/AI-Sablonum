@@ -1,24 +1,26 @@
 # Durum
 
-- Son güncelleme: 2026-12-17 15:18 +03:00
-- Sürüm: v0.4.3 (geliştirme).
-- Güncel çalışma: `v0.4.3` kaçış kapısı korumaları (kapsam = sonuç, planlama bulgu sınıflaması ve sabit özet alanları, mekanik izler) uygulandı; doğrulama tamamlandı, kullanıcı commit/push onayı bekleniyor.
+- Son güncelleme: 2026-12-22 23:11 +03:00
+- Sürüm: v0.5.0 (geliştirme).
+- Güncel çalışma: `v0.5.0` uygulandı ve yerelde doğrulandı; kullanıcı `main` dalına commit ve push'u onayladı. Commit ve CI durumu için `git log` ile GitHub Actions esas alınır.
 
 ## Son yapılan
 
-- `v0.4.3`: `genel/KURALLAR.md` §1'e "Kapsam = sonuç, dosya listesi değil" kuralı ve Seviye 1'de gerekli testin sayılması, §5'e test beklentisinin uygulamanın kopyasından değil belirtilen davranıştan türetilmesi ile test/kontrol kapatma ve yer tutucu yasağı eklendi (`7.580 karakter / 8.176 bayt`). `PLANLAMA.md` taslak sınaması, emsal taraması, *Kapsamda/Kapsam dışı/Karar gerekli* sınıflaması, sabit planlama özeti, v0.4.0'da düşen tamlık çıtası ve adım sonunda `PROJE.md` güncellemesi; `INCELEME.md`, `ARSIVLEME.md`, `ACIK_KONULAR.md` ve `PLAN`/`TASARIM`/`GUNLUK` şablonları hizalandı. `sablon-kontrol.ps1` TASARIM bölümü, "Kapsam taraması", `GUNLUK` kanıtı ve `Zorunlu` inceleme izini; `arsivle.ps1` bozuk/boş tabloyu, "Aşama N kapanış kontrolü" kaydını ve taşıma öncesi `sablon-kontrol` HATA=0'ı denetler. `surum.json` (`0.4.3` + önceki ortak kısım LF hash'i `c9b651fa...`), `README.md` ve kök `AGENTS.md` (R4 çapa notu) güncellendi.
-- `v0.4.2` (`84e5212`): statüko yanlılığına karşı çift yönlü sınama ve karar gerekçesi kuralları.
+- `v0.5.0`: Başlatılan iş test, inceleme, kayıt, çalışma dalına commit ve push dahil bitirilir; ana dala ekleme, birleştirme, dal silme ve yıkıcı komut sorulur (`KURALLAR.md` §1, `GIT.md` "Ne zaman sorulur"). v0.4.0'da düşen yedi koruma geri geldi. Plan özetine "Sınanan eski karar ve kod" ile "Varsayımlar", aşama planına "Nitelikler" ve birikmiş yan bulguların sunulması eklendi. Karar dizini `Konu` sütunu aldı. `sablon-kontrol.ps1` boş veya yapılmamış kaydı ve başarısız son test sonucunu yakalar, farklı biçimli dürüst kaydı kabul eder, haritaya dokunulmadan değişen dosyaları `BİLGİ [HARITA]` ile listeler; `arsivle.ps1` tabloyu aynı biçimde okur. README izin örneği PowerShell aracını da kapsar.
+- `v0.4.3` (`c2590ec`): kapsam = sonuç, planlama bulgu sınıflaması ve mekanik izler.
 
 ## Doğrulama
 
-- `tests/kur-smoke.ps1` (Windows PowerShell 5.1): 40 geçti, 0 kaldı, 0 atlandı (yeni `R4` koruma çapaları ve `B5` iz denetimi dahil; `B3` kapanış kaydı ve taşıma öncesi tarama adımlarıyla genişletildi).
-- `tests/bilinen-hashler.ps1` (Windows PowerShell 5.1): geçti (`EKSİK=0`, `FAZLA=0`; geçmiş ortak kısım=19).
+- `tests/kur-smoke.ps1` (Windows PowerShell 5.1): 42 geçti, 0 kaldı, 0 atlandı. `B3`, `B6`, `B7` eski betiklerle, `R4` eski kurallarla kırmızı.
+- `tests/bilinen-hashler.ps1`: `EKSİK=0`, `FAZLA=0`; geçmiş ortak kısım=20.
+- Eski ve yeni kontrol betiği iki gerçek projenin dokuz belge takımının kopyasında karşılaştırıldı: yeni `HATA` yok, haksız `HATA` azaldı, bir yeni `UYARI` (dağınık yazılmış inceleme kaydı). `guncelle.ps1 -Uygula` aynı iki projenin kopyasında özel kuralları ve karar dizinini korudu.
 
 ## Açık kalan / sınırlar
 
-- Mekanik denetim beyanın doğruluğunu değil varlığını zorlar; yanlış beyan inceleme ve sabit alanlı özette görünür olur.
-- `agent-session-validation`: yeni kuralların gerçek çok-oturumlu ajan akışında token, süre ve doğruluk ölçümü ayrı sonraki fazda yapılacak.
+- Mekanik denetim beyanın doğruluğunu değil varlığını zorlar. İnceleme ve test sonucu sözcük desenleriyle okunur; alışılmadık bir yazım kaçabilir veya yanlış yakalanabilir.
+- Proje özel kuralı her commit/push'ta durmayı istiyorsa yeni yetki düzeni orada etkisizdir; kuralı kullanıcı değiştirir.
+- `agent-session-validation` (etkinin ajan koşularıyla ölçülmesi): kullanıcı 2026-12-22'de limit harcadığı için istemedi; yapılmıyor.
 
 ## Sonraki devam noktası
 
-`v0.4.3` commit ve push onayı bekleniyor; onay sonrası kurulu projeler `guncelle.ps1` kuru çalıştırmasıyla `v0.4.3`'e yükseltilebilir.
+Kurulu projeler `guncelle.ps1` kuru çalıştırmasıyla `v0.5.0`'a yükseltilebilir; bunu kullanıcı başlatır. Eski kararlara `Konu` eklemek ayrı ve isteğe bağlı bir iştir.
