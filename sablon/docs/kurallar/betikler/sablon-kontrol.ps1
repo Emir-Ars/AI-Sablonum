@@ -57,9 +57,10 @@ function Get-PlainValue {
 
 function Split-TableLine {
     # Satırı yazıldığı hâliyle hücrelere böler; satır içi koddaki ve "\|" ile yazılmış dikey çizgi hücre ayırmaz.
+    # Kod, açıldığı sayıda ters tırnakla kapanır; ters bölüyle yazılmış ters tırnak kod açmaz.
     param([string]$Line)
     $mark = [string][char]0xE000
-    $masked = [regex]::Replace($Line, '`[^`]*`|\\\|', { param($m) $m.Value.Replace('|', $mark) })
+    $masked = [regex]::Replace($Line, '\\[\\`|]|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)', { param($m) $m.Value.Replace('|', $mark) })
     return @($masked.Trim('|') -split '\|' | ForEach-Object { $_.Replace($mark, '|').Trim() })
 }
 

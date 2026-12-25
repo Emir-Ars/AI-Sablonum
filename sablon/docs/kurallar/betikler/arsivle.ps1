@@ -60,9 +60,10 @@ function Get-PlainValue {
 
 function Split-TableLine {
     # Satırı yazıldığı hâliyle hücrelere böler; satır içi koddaki ve "\|" ile yazılmış dikey çizgi hücre ayırmaz.
+    # Kod, açıldığı sayıda ters tırnakla kapanır; ters bölüyle yazılmış ters tırnak kod açmaz.
     param([string]$Line)
     $mark = [string][char]0xE000
-    $masked = [regex]::Replace($Line, '`[^`]*`|\\\|', { param($m) $m.Value.Replace('|', $mark) })
+    $masked = [regex]::Replace($Line, '\\[\\`|]|(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)', { param($m) $m.Value.Replace('|', $mark) })
     return @($masked.Trim('|') -split '\|' | ForEach-Object { $_.Replace($mark, '|').Trim() })
 }
 
@@ -234,15 +235,18 @@ try {
         # KARARLAR.md dizininde bu aşamaya ait olup hâlâ "aşama" yazılı satırları arşiv bağlantısına çevir.
         if ($docName -eq 'KARARLAR.md') {
             $scopePattern = 'Aşama\s+' + $AsamaNo + '\b'
-            $lines = $rewritten.Replace("`r`n", "`n") -split "`n"
+            $lfText = $rewritten.Replace("`r`n", "`n")
+            $lines = $lfText -split "`n"
+            # Kod bloğundaki örnek başlık ve satırlar dizin sayılmaz; blok boşaltılır, satır numaraları korunur.
+            $visible = [regex]::Replace($lfText, '(?s)```.*?```', { param($m) [regex]::Replace($m.Value, '[^\n]', '') }) -split "`n"
             $eol = if ($rewritten.Contains("`r`n") -and -not [regex]::IsMatch($rewritten, '(?<!\r)\n')) { "`r`n" } else { "`n" }
             $inDizin = $false
             for ($idx = 0; $idx -lt $lines.Length; $idx++) {
-                if ($lines[$idx] -match '^## Karar dizini\s*$') { $inDizin = $true; continue }
-                if ($inDizin -and $lines[$idx] -match '^##\s+') { $inDizin = $false; continue }
-                if ($inDizin -and $lines[$idx].Trim().StartsWith('|')) {
+                if ($visible[$idx] -match '^## Karar dizini\s*$') { $inDizin = $true; continue }
+                if ($inDizin -and $visible[$idx] -match '^##\s+') { $inDizin = $false; continue }
+                if ($inDizin -and $visible[$idx].Trim().StartsWith('|')) {
                     $cells = @(Split-TableLine $lines[$idx].Trim())
-                    if ($cells.Count -ge 5 -and (Get-PlainValue $cells[0]) -cmatch '^K-\d{3,}$' -and $cells[2] -match $scopePattern -and -not $cells[4].Contains('](') -and (Get-PlainValue $cells[4]) -ieq 'aşama') {
+                    if ($cells.Count -ge 5 -and (Get-PlainValue $cells[0]) -cmatch '^K-\d{3,}$' -and (Get-PlainValue $cells[2]) -match $scopePattern -and -not $cells[4].Contains('](') -and (Get-PlainValue $cells[4]) -ieq 'aşama') {
                         $cells[4] = '[arşiv](arsiv/' + $arsivName + '/KARARLAR.md)'
                         $lines[$idx] = '| ' + ($cells -join ' | ') + ' |'
                         $counter.Count++

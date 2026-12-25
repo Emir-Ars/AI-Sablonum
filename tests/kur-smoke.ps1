@@ -1245,6 +1245,55 @@ try {
         Assert-True ($r4.Out -match '1 dosya değişti: src/çizim\.txt\.') ('Geri alınan veya Türkçe adlı dosya yanlış listelendi: ' + $r4.Out)
     }
 
+    Invoke-Scenario 'B8 Betikler: arsivle.ps1 biçimli kapsamı, çift ters tırnaklı kodu ve kod bloğundaki örnek satırı doğru okur' {
+        $t = Join-Path $runRoot 'b8-tablo'
+        $ins = Invoke-Kur $t
+        Assert-True ($ins.Code -eq 0) ('B8 kurulumu başarısız: ' + $ins.Err)
+        $aktif = Join-Path $t 'docs\aktif-asama'
+        $planHeader = "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|"
+        $planPath = Join-Path $aktif 'PLAN.md'
+        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
+        Assert-True ($planText.Contains($planHeader)) 'B8 PLAN.md şablonunda alt adım tablo başlığı bulunamadı.'
+        Write-TextNoBom $planPath ($planText.Replace($planHeader, $planHeader + "`n" + '| 1.1 | ``a | b`` ayrımı | Hata yoksa geçer | \` işareti | Yok | `src` | Doğrulandı |'))
+        Write-TextNoBom (Join-Path $aktif 'OZET.md') "# Aşama 1 Özeti`n- Sonuç: Tamamlandı.`n"
+        $gunlukPath = Join-Path $aktif 'GUNLUK.md'
+        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-01 10:00 — 1.1 ayrım`n- Doğrulama: test geçti.`n`n## 2026-12-01 11:00 — Aşama 1 kapanış kontrolü`n- Testler: test geçti.`n- Kapanış ölçütleri: karşılandı.`n")
+
+        $rowsBefore = @(
+            '| K-001 | Biçimli kapsam | Aşama **1** | Geçerli | aşama | kurulum |',
+            '| K-002 | Alt çizgili kapsam | __Aşama 1__ | Geçerli | aşama | kurulum |',
+            '| K-003 | Başka aşama | [Aşama 2](notlar/Aşama 1.md) | Geçerli | aşama | kurulum |',
+            '| K-004 | ``a | b`` ayrımı | Aşama 1 | Geçerli | aşama | ``c|d`` |',
+            '| K-005 | \` işareti | Aşama 1 | `Geçerli` | aşama | metin |'
+        )
+        $exampleRow = '| K-999 | Örnek | Aşama 1 | Geçerli | aşama | örnek |'
+        $stageKararPath = Join-Path $aktif 'KARARLAR.md'
+        $stageRecords = (1..5 | ForEach-Object { "`n## K-00$_ — 2026-12-01 — Deneme kararı`n- Karar: Deneme.`n" }) -join ''
+        Write-TextNoBom $stageKararPath ([IO.File]::ReadAllText($stageKararPath, $utf8NoBom) + $stageRecords)
+        $kararPath = Join-Path $t 'docs\KARARLAR.md'
+        $kararText = [IO.File]::ReadAllText($kararPath, $utf8NoBom)
+        $dizinHeader = "| No | Başlık | Kapsam | Durum | Tam metin | Konu |`n|---|---|---|---|---|---|"
+        Assert-True ($kararText.Contains($dizinHeader)) 'B8 KARARLAR.md şablonunda karar dizini başlığı bulunamadı.'
+        # Örnek satır karar dizini bölümünün içinde ama kod bloğundadır; gerçek karar değildir.
+        Write-TextNoBom $kararPath ($kararText.Replace($dizinHeader, '```text' + "`n" + $exampleRow + "`n" + '```' + "`n`n" + $dizinHeader + "`n" + ($rowsBefore -join "`n")))
+
+        $res = Invoke-ChildScript (Join-Path $t 'docs\kurallar\betikler\arsivle.ps1') @('-AsamaNo', '1', '-KisaAd', 'temel', '-Uygula')
+        Assert-True (Test-Path -LiteralPath (Join-Path $t 'docs\arsiv\01-temel\PLAN.md') -PathType Leaf) ('Tamamlanmış aşama arşivlenmedi: ' + $res.Out + ' ' + $res.Err)
+        $lines = [IO.File]::ReadAllText($kararPath, $utf8NoBom) -split "`n"
+        $link = '[arşiv](arsiv/01-temel/KARARLAR.md)'
+        $wrong = @(@(
+            ('| K-001 | Biçimli kapsam | Aşama **1** | Geçerli | ' + $link + ' | kurulum |'),
+            ('| K-002 | Alt çizgili kapsam | __Aşama 1__ | Geçerli | ' + $link + ' | kurulum |'),
+            $rowsBefore[2],
+            ('| K-004 | ``a | b`` ayrımı | Aşama 1 | Geçerli | ' + $link + ' | ``c|d`` |'),
+            ('| K-005 | \` işareti | Aşama 1 | `Geçerli` | ' + $link + ' | metin |'),
+            $exampleRow
+        ) | Where-Object { $lines -cnotcontains $_ })
+        Assert-True ($wrong.Count -eq 0) ('Beklenen dizin satırı yok: ' + ($wrong -join ' // ') + ' Dosyadaki satırlar: ' + (@($lines | Where-Object { $_ -match '^\| K-' }) -join ' // '))
+        # K-003 2. aşamaya aittir; metni bu denemede 1. aşamayla taşındığı için son tarama yalnız onu bildirir.
+        Assert-True ($res.Code -eq 1 -and $res.Out -match 'HATA \[KARAR\][^\r\n]*K-003 için "aşama"' -and $res.Out -match 'HATA=1 UYARI=0') ('Arşivleme sonrası tarama beklenenden farklı: ' + $res.Out + ' ' + $res.Err)
+    }
+
 } finally {
     # Yalnız bu çalıştırmanın kendi oluşturduğu kök klasör silinir.
     foreach ($junction in $cleanupJunctions) { if (Test-Path -LiteralPath $junction) { try { [IO.Directory]::Delete($junction) } catch { } } }
