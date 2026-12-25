@@ -2,7 +2,7 @@
 
 > **Kullanım Notu:** Bu belge **yalnızca insan kullanıcı** için hazırlanmış bir referans rehberidir. Hedef projelere dağıtılmaz (`surum.json` dışındadır), şablon kural belgelerinde adı geçmez ve yapay zekâ ajanlarının bu dosyayı okuması gerekmez.
 
-**Son güncelleme:** 25 Aralık 2026 *(iki Deep Research sonucu kaynağında doğrulandı; önce beş test, ardından `LiveBench 2.0` ve `Vals` kod taşıma testi eklendi, bütün modeller yeniden puanlandı)*  
+**Son güncelleme:** 25 Aralık 2026 *(iki Deep Research sonucu kaynağında doğrulandı; önce beş test, ardından `LiveBench 2.0` ve `Vals` kod taşıma testi eklendi, bütün modeller yeniden puanlandı; Claude'un Gemini'ye inceleme yaptırma yolu denenip eklendi)*  
 **Kapsam:** Hangi şablon adımında hangi model, hangi effort ile kullanılmalı? Puanlar yalnız Bölüm 2'deki doğrulanmış test sonuçlarından hesaplanır; ağırlıklar Bölüm 6'dadır.
 
 > **Metodoloji İlkesi:**
@@ -61,6 +61,7 @@ Bu modellerin hiçbirinde `Low` ve `Medium` önerilmez.
 | **Kodu Opus 5.6 yazdıysa** *(karttaki 1. seçim)* | **GPT-6.2 Astra** (`Max`) — **96** veya **GPT-6.3 Astra** (`Max`) — **96** | İkisi berabere. Başka aileden oldukları için Opus'un kaçırdığını görme ihtimalleri daha yüksek. 6.2: R `%77,4` / P `%90,0` · 6.3: R `%73,1` / P `%92,4`, gizli hata bulmada birinci (`64,7`/105) |
 | **Kodu başka model yazdıysa** | **Claude Opus 5.6** (`Max`) — **98** | R `%77,1` / P `%91,1` *(`Xhigh`'da ölçüldü)*; gizli hata bulmada `64,3`/105 |
 | Kodu Opus 5.6 yazdı ve yalnız Claude varsa | **Claude Fable 5.2** (`Max`) — **94** | Gizli hata bulmada `58,0`/105; Opus 5.5 `41,7` |
+| **Claude + Antigravity varsa** *(kodu Opus 5.6 yazdı)* | `Hafif`: **Gemini 4 Neon** (`Xhigh`) — **95** · `Zorunlu`: Neon **ve** **Claude Fable 5.2** (`Max`) — **94**, birbirinden habersiz | Puanları berabere; Neon başka aileden olduğu için öne yazıldı. Bir çalışmada biri aynı, biri başka modelden iki inceleme yerleştirilmiş hataların `%56,7`'sini, aynı modelle iki inceleme `%42,7`'sini buldu *(çalışmanın yalnız özeti okundu; özette Gemini'nin adı geçmiyor)*. Nasıl yapılacağı aşağıda |
 | Yalnız Codex varsa | **GPT-6.2 Astra** veya **GPT-6.3 Astra** (`Max`) | Kodu yazan hangisiyse diğerini seç |
 | Yalnız Antigravity varsa | **Gemini 4 Neon** (`Xhigh`) — **95** | R `%75,2` / P `%86,0` *(`High`'da ölçüldü)*; gizli hata bulmada `60,4`/105 |
 | Güvenlik açığı arama | **Gemini 4 Neon** veya **GPT-6.3 Astra** | `SEC-bench Pro` `%90,5` / `%89,9`; Claude modelleri bu testte ölçülmedi |
@@ -83,6 +84,32 @@ Salt okunur bağımsız inceleme yap (`docs/kurallar/INCELEME.md` ve `AGENTS.md`
 ```
 
 > *Not:* `Zorunlu` katmanda **kod öncesi tasarım incelemesi** (kod başka bir araç veya ajanla yazılacaksa iş devredilmeden önce) için `git diff` yerine yalnız `TASARIM.md` ilgili adım başlığı ile `PLAN.md` satırını verin. **Tekrar inceleme** için tam diff yerine yalnız bulguyu, düzeltme fark parçasını, bulguyu yakalayan testi ve gereken arayüz satır aralığını verin; eklenen yeni kapsamı "yeni kod, tam inceleme" olarak ayırın (`~15` araç çağrısı sınırı). `Yok` katmanı için ikinci göz oturumu açmayın.
+
+### Claude, Gemini'ye Nasıl İncelettirir? (Claude + Antigravity aboneliği)
+
+Claude, bilgisayardaki `agy` aracını (Antigravity'nin komut satırı sürümü) kendisi çalıştırıp Gemini'nin cevabını okuyabilir; iki pencere arasında metin taşıman gerekmez. **İş bölümü:** Opus 5.6 yazar, Neon yalnız bulgu bildirir, Claude her bulguyu kanıtlayıp öyle düzeltir. Neon'a aynı kodu yazdırma veya düzelttirme.
+
+Kod yazan Claude oturumuna şunu yapıştır:
+
+```text
+`[ADIM NO]` alt adımını Gemini'ye de incelet. Gemini yalnız bulgu yazar; kodu sen düzeltirsin.
+
+1. `docs/kurallar/INCELEME.md` "Nasıl yapılır" bölümüne göre dar bir inceleme istemi hazırla: kapsam, kabul ölçütü, ilgili dosya ve satır aralıkları, en sonda tam `git diff`. Kendi "çalışıyor" yorumunu yazma. İstemin ilk satırı şu olsun: "Bu oturumda terminal komutu ve dosya yazma kapalı; run_command'ı hiç deneme. Dosyaları yalnız dosya okuma aracıyla aç."
+2. Proje dışındaki geçici bir klasöre istemi `istem.md`, şu ayarı da `salt-okunur.json` adıyla yaz:
+   {"permissions": {"deny": ["command(*)", "write_file(*)", "execute_url(*)", "mcp(*)"]}}
+3. Proje kökünde Git Bash ile, arka planda bir kez çalıştır (GECICI yerine `C:/...` biçiminde tam yol yaz):
+   MSYS_NO_PATHCONV=1 "$HOME/.gemini/bin/agy.exe" --settings "GECICI/salt-okunur.json" --model gemini-4-neon-xhigh --print-timeout 15m -p "$(cat "GECICI/istem.md")" </dev/null > "GECICI/cevap.md"
+4. Cevap boşsa veya yalnız giriş cümlesiyse inceleme yapılmamış say ve nedenini bana söyle; ikinci kez çağırmadan önce sor.
+5. `git status` ile Gemini'nin dosya değiştirmediğini doğrula. Her bulguyu kodda veya testle sına, yalnız kanıtlananı düzelt; sonucu `GUNLUK.md` içindeki `- İnceleme:` satırına yaz.
+```
+
+`İnceleme` sütunu **`Zorunlu`** ise sonuna şunu ekle: *"Ayrıca Claude Fable 5.2 (`Max`) ile ayrı, salt okunur bir alt ajana da incelet; iki inceleyen birbirinin bulgusunu görmesin."*
+
+- **Yasak ayarını atlama.** Antigravity'de daha önce verdiğin kalıcı izinler (ör. `git push`) burada da geçerlidir. Ayar yalnız o çağrıda çalışır, kayıtlı izinlerini değiştirmez; yasak izinden üstündür.
+- **İstemi dosyadan okutma, `--mode plan` kullanma.** İlk deneme böyleydi: Neon yasağı görmeden komut denedi, `agy` bütün işi iptal etti ve yine de başarılı (`0`) çıkış kodu verdi. Bu yüzden çıkış koduna değil cevabın içeriğine bak.
+- **Uzun fark:** Windows'ta bir komut en çok yaklaşık 32 bin karakter olabilir. `istem.md` 30 bin karakteri geçerse farkı dosya dosya bölüp ayrı ayrı incelet.
+- **Hesap kuralı:** Google, değiştirilmemiş `agy`'nin başka bir ajandan çağrılmasına açıkça izin veriyor. Yasak olan, Antigravity girişini proxy gibi araçlarla başka programa taşımak; bunu yapan araçları kurma.
+- **Denendi mi?** Evet, 25 Aralık 2026'da bu depoda (`agy 1.6.4`): yaklaşık 5 dakika sürdü, 5 saatlik hakkın yaklaşık `%2`'sini harcadı. Neon'un bulgularından seçilen 10 karşı örneğin 10'u da PowerShell 5.1'de doğrulandı. Tek deneme olduğu için genel başarı oranı sayılmaz.
 
 ---
 
@@ -464,6 +491,7 @@ Kalın = o adımın en iyisine 2 puan veya daha yakın. `†` = o adımın testl
 * **`LiveBench 2.0` (`livebench.ai`, 16 Aralık 2026 sürümü):** Coding, Long Agentic ve Research bölümleri (`livebench.ai/data/20261216/table.csv`).
 * **Vals AI (`vals.ai`, 22 Aralık 2026):** Kod taşıma sonuçları (`vals.ai/benchmarks/vals_index`), Opus 5.6 ve Sonnet 5.6'nın effort karşılaştırması ile filtre sayıları (`vals.ai/research/claude-opus-sonnet-5-6-evaluation`), diğer modellerin çalıştırıldığı ayar (`vals.ai/models/…` sayfaları).
 * **`OWE-Bench` için iki sayfa:** Opus 5.6 ve Sonnet 5.6 yalnız `mercor.com/apex/open-world-engineer-leaderboard` sayfasında var. O sayfada GPT-6.2 Astra `%67,2`, `openworldengineer.mercor.com` sayfasında `%75,4`; bu yüzden Opus 5.6'nın ikinci mi üçüncü mü olduğu belli değil.
+* **Claude + Antigravity birlikte kullanım (25 Aralık 2026):** Google'ın koşulları ve SSS'si (`antigravity.google/terms`, `antigravity.google/docs/faq`), `agy` komut modu ve izin belgeleri (`antigravity.google/docs/cli/headless`, `antigravity.google/docs/cli/permissions`), iki modelle inceleme çalışması (`arxiv.org/abs/2610.01471`, yalnız özet).
 * **Takip dışı modeller:** AA Coding Agent Index v2.1 (`Copilot Fusion`, `MAI Code 2.1`, `SubQ Savant 1.5`), `cwe-bench.com` ve 16 Aralık 2026 haberleri (`9to5google.com`; `Gemini Titanium` erişim sınırı).
 * **BenchLM & Üretici Sistem Kartları (`benchlm.ai`, `anthropic.com`, `deploymentsafety.openai.com`, `developers.openai.com`, `deepmind.google`, `discuss.ai.google.dev`):** `BenchLM IF (BenchAlign v6.0)`, `GraphWalks 1M`, `SWE-bench Pro`, `SWE-sweep`, API fiyatları ve davranışsal risk raporları.
 
