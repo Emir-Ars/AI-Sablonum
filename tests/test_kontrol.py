@@ -161,8 +161,8 @@ class Commands(Project):
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_failure_is_red_and_short_but_fully_logged(self):
-        self.write("kos.py", "for n in range(5000):\n    print('satır', n)\nraise SystemExit(3)\n")
-        out = self.expect(1, "KALDI testler", "çıkış kodu 3", "satır 4999", "SONUÇ: KIRMIZI | 0/1")
+        self.write("kos.py", "for n in range(5000):\n    print('line', n)\nraise SystemExit(3)\n")
+        out = self.expect(1, "KALDI testler", "çıkış kodu 3", "line 4999", "SONUÇ: KIRMIZI | 0/1")
         self.assertLessEqual(len(out.splitlines()), 30)
         log = self.root / self.record()["commands"][0]["log"]
         self.assertEqual(len(log.read_text(encoding="utf-8").splitlines()), 5000)
