@@ -692,6 +692,12 @@ class Reasons(Project):
         self.write("README.md", f"{self.id}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
         self.expect(1, "BULGU " + self.id, "SONUÇ: KIRMIZI", "docs/kontrol-aciklama.md")
 
+    def test_pasting_the_suggested_line_is_not_a_reason(self):
+        out = self.expect(1, "en az 20 karakter")
+        suggested = re.search(rf'"({self.id}: [^"]+)"', out).group(1)
+        self.write("docs/kontrol-aciklama.md", suggested + "\n")
+        self.expect(1, "BULGU " + self.id, "SONUÇ: KIRMIZI")
+
     def test_secret_cannot_be_explained_away(self):
         self.write("app.py", "x = 1\n")
         for value in ("AKIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN RSA " + "PRIVATE KEY-----"):
@@ -807,6 +813,22 @@ class Base(Project):
         self.commit("doğrudan main")
         self.assertIn("fark taraması hiçbir şeye bakmadı", self.expect_clean())
         self.expect(1, "yarım iş", args=["--fark", "--temel", "HEAD~1"])
+
+    def test_first_push_compares_with_an_empty_tree(self):
+        """GitHub, dalın ilk push'unda önceki commit yerine yalnız sıfırlardan oluşan bir kimlik gönderir."""
+        self.write("app.py", "# TODO: yaz\n")
+        self.commit("ilk push")
+        for zeros in ("0" * 40, "0" * 64):
+            with self.subTest(len(zeros)):
+                self.expect(1, "app.py | yarım iş", "ilk commit öncesi", args=["--temel", zeros])
+        self.write("app.py", "x = 1\n")
+        self.commit("düzeltildi")
+        self.expect(0, "SONUÇ: YEŞİL", "ilk commit öncesi", args=["--temel", "0" * 40])
+
+    def test_only_a_whole_zero_id_means_first_push(self):
+        for wrong in ("0", "0" * 39, "0" * 41, "0" * 63, "0" * 39 + "1", "0" * 40 + "\n"):
+            with self.subTest(wrong):
+                self.expect(2, "dal bulunamadı", args=["--temel", wrong])
 
     def test_merge_conflict_is_not_checked(self):
         self.git("checkout", "-q", "-b", "is")

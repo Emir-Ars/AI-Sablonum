@@ -1,57 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" font-family="Segoe UI, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="Segoe UI, Arial, sans-serif">
   <defs>
     <marker id="ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
   </defs>
-  <rect width="760" height="430" fill="#FFFFFF"/>
-  <text x="380" y="34" text-anchor="middle" font-size="18" font-weight="600" fill="#2C2C2A">Proje akışı ve aşama döngüsü</text>
+  <rect width="760" height="420" fill="#FFFFFF"/>
+  <text x="380" y="34" text-anchor="middle" font-size="18" font-weight="600" fill="#2C2C2A">Bir işin akışı</text>
 
-  <rect x="30" y="70" width="190" height="64" rx="8" fill="#F1EFE8" stroke="#888780"/>
-  <text x="125" y="97" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A">Genel araştırma</text>
-  <text x="125" y="117" text-anchor="middle" font-size="12" fill="#5F5E5A">docs/arastirma/</text>
+  <rect x="30" y="58" width="340" height="60" rx="8" fill="#F1EFE8" stroke="#888780"/>
+  <text x="200" y="83" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A">Yalnız büyük projede</text>
+  <text x="200" y="103" text-anchor="middle" font-size="12" fill="#5F5E5A">docs/arastirma/ → docs/YOL_HARITASI.md</text>
 
-  <line x1="222" y1="102" x2="268" y2="102" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="390" y="58" width="340" height="60" rx="8" fill="#F1EFE8" stroke="#888780"/>
+  <text x="560" y="83" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A">Küçük iş</text>
+  <text x="560" y="103" text-anchor="middle" font-size="12" fill="#5F5E5A">Dosya açılmaz: yap, test et, kontrol</text>
 
-  <rect x="272" y="70" width="190" height="64" rx="8" fill="#F1EFE8" stroke="#888780"/>
-  <text x="367" y="97" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A">Yol haritası</text>
-  <text x="367" y="117" text-anchor="middle" font-size="12" fill="#5F5E5A">docs/YOL_HARITASI.md</text>
+  <path d="M200 120 L200 152" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
 
-  <path d="M367 136 L367 172" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="30" y="158" width="700" height="150" rx="14" fill="#E1F5EE" stroke="#0F6E56" stroke-dasharray="5 4"/>
+  <text x="50" y="182" font-size="14" font-weight="600" fill="#085041">Her iş tek dosyada: docs/isler/3.1-kisa-ad.md</text>
 
-  <rect x="30" y="178" width="700" height="170" rx="14" fill="#E1F5EE" stroke="#0F6E56" stroke-dasharray="5 4"/>
-  <text x="50" y="202" font-size="14" font-weight="600" fill="#085041">Her aşama için tekrarlanır — docs/aktif-asama/</text>
+  <rect x="50" y="198" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
+  <text x="125" y="223" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Planla</text>
+  <text x="125" y="243" text-anchor="middle" font-size="12" fill="#0F6E56">hedef, sınır, ölçüt</text>
 
-  <rect x="50" y="220" width="150" height="64" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
-  <text x="125" y="247" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Aşama araştırması</text>
-  <text x="125" y="267" text-anchor="middle" font-size="12" fill="#0F6E56">arastirma/</text>
+  <line x1="202" y1="228" x2="226" y2="228" stroke="#0F6E56" stroke-width="1.5" marker-end="url(#ok)"/>
 
-  <line x1="202" y1="252" x2="226" y2="252" stroke="#0F6E56" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="230" y="198" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
+  <text x="305" y="223" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Uygula</text>
+  <text x="305" y="243" text-anchor="middle" font-size="12" fill="#0F6E56">sen başlatınca</text>
 
-  <rect x="230" y="220" width="150" height="64" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
-  <text x="305" y="247" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Aşama planı</text>
-  <text x="305" y="267" text-anchor="middle" font-size="12" fill="#0F6E56">PLAN.md</text>
+  <line x1="382" y1="228" x2="406" y2="228" stroke="#0F6E56" stroke-width="1.5" marker-end="url(#ok)"/>
 
-  <line x1="382" y1="252" x2="406" y2="252" stroke="#0F6E56" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="410" y="198" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
+  <text x="485" y="223" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Kontrol</text>
+  <text x="485" y="243" text-anchor="middle" font-size="12" fill="#0F6E56">kontrol.py, inceleme</text>
 
-  <rect x="410" y="220" width="150" height="64" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
-  <text x="485" y="247" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">1.1, 1.2, 1.3 …</text>
-  <text x="485" y="267" text-anchor="middle" font-size="12" fill="#0F6E56">adım/aralık onayıyla</text>
+  <line x1="562" y1="228" x2="586" y2="228" stroke="#0F6E56" stroke-width="1.5" marker-end="url(#ok)"/>
 
-  <line x1="562" y1="252" x2="586" y2="252" stroke="#0F6E56" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="590" y="198" width="125" height="60" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
+  <text x="652" y="223" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Teslim</text>
+  <text x="652" y="243" text-anchor="middle" font-size="12" fill="#0F6E56">çalışma dalı</text>
 
-  <rect x="590" y="220" width="125" height="64" rx="8" fill="#FFFFFF" stroke="#0F6E56"/>
-  <text x="652" y="247" text-anchor="middle" font-size="14" font-weight="600" fill="#085041">Kapanış</text>
-  <text x="652" y="267" text-anchor="middle" font-size="12" fill="#0F6E56">arsivle.ps1</text>
+  <text x="380" y="288" text-anchor="middle" font-size="12" fill="#0F6E56">Ana dala ekleme, birleştirme ve silme sana sorulur. Biten iş dosyası yerinde kalır.</text>
 
-  <text x="380" y="322" text-anchor="middle" font-size="12" fill="#0F6E56">Kayıtlar: TASARIM.md · KARARLAR.md · GUNLUK.md · Denetim: sablon-kontrol.ps1</text>
+  <path d="M195 310 L195 342" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
+  <path d="M565 310 L565 342" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
 
-  <path d="M195 350 L195 380" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
-  <path d="M565 350 L565 380" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>
+  <rect x="30" y="348" width="330" height="48" rx="8" fill="#FAEEDA" stroke="#854F0B"/>
+  <text x="195" y="369" text-anchor="middle" font-size="12" font-weight="600" fill="#633806">Her oturumda okunan</text>
+  <text x="195" y="386" text-anchor="middle" font-size="12" fill="#633806">AGENTS.md, DURUM.md</text>
 
-  <rect x="30" y="384" width="330" height="36" rx="8" fill="#FAEEDA" stroke="#854F0B"/>
-  <text x="195" y="407" text-anchor="middle" font-size="12" fill="#633806">Kalıcı bilgi → KARARLAR.md, PROJE.md, DURUM.md</text>
-
-  <rect x="400" y="384" width="330" height="36" rx="8" fill="#F1EFE8" stroke="#888780"/>
-  <text x="565" y="407" text-anchor="middle" font-size="12" fill="#444441">Gerisi → docs/arsiv/NN-ad/ (her oturumda okunmaz)</text>
+  <rect x="400" y="348" width="330" height="48" rx="8" fill="#F1EFE8" stroke="#888780"/>
+  <text x="565" y="369" text-anchor="middle" font-size="12" font-weight="600" fill="#444441">İşi gelince okunan veya aranan</text>
+  <text x="565" y="386" text-anchor="middle" font-size="12" fill="#444441">rehber/, PROJE.md, KARARLAR.md, eski işler</text>
 </svg>

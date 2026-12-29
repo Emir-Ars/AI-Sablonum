@@ -1,45 +1,25 @@
 # Proje bilgisi
 
-> Kodun **şu anki** hâli için önbellek harita (tek gerçek kaynak kod ve testlerdir; çelişkide kod esas alınır). Davranış, komut veya yapı değiştiğinde ilgili bölüm yeniden yazılır ve eskimiş bilgi silinir. `Son doğrulanan commit`, haritanın bütünü kodla karşılaştırıldığında güncellenir (en geç aşama kapanışında). O commit'ten sonra haritaya dokunmadan değişen dosyaları `sablon-kontrol.ps1` `[HARITA]` satırında listeler: listedekiler için koda bakılır, kalanı için bütün proje yeniden okunmaz. Dosya yaklaşık 150 satırı geçerse kullanıcı onayıyla bileşen dosyalarına (`docs/proje/<bileşen>.md`) bölünür.
-
-- Son doğrulanan commit: Henüz yok.
+> Yalnız koddan kolayca anlaşılmayan bilgi. Kod ile çelişirse kod doğrudur. En fazla 100 satır; eskiyen satır silinir.
 
 ## Amaç
+Henüz yazılmadı.
 
-Henüz belirlenmedi.
+## Komutlar
+Çalıştırma ve tek test çalıştırma. Bütün kapılar: `python docs/rehber/kontrol.py`.
 
-## Teknoloji
-
-Henüz seçilmedi.
-
-## Klasör yapısı
-
-Kod yazılmaya başlandığında kısa bir harita eklenir: hangi klasör/dosya ne işe yarar.
-
-## Çalıştırma komutları
-
-Henüz yok.
-
-## Test komutları
-
-Henüz yok. Alt adımda ilgili testler, aşama kapanışında bütün testler bu komutlarla çalıştırılır.
-
-## Veri biçimleri ve arayüzler
-
-Aşamalar arasında korunması gereken sözleşmeler (dosya biçimleri, fonksiyon imzaları, API uçları) buraya yazılır.
-
-## Alan değişmezleri (invariants)
-
-Kodda dağınık duran ve hiçbir zaman bozulmaması gereken iş/domain kuralları (ör. para tam sayı kuruş tutulur, tarihler UTC'dir).
-
+## Modül sınırları
+Hangi parça hangisini kullanamaz ve bunu `kontrol.json` içindeki hangi araç denetliyor.
 - Henüz yok.
 
-## Mimari sınırlar
-
-Katman ve modül izolasyon kuralları: hangi modül/katman hangisine bağımlı olamaz, saf iş mantığı ile yan etkili G/Ç (disk, ağ, veritabanı) nerede ayrılır ve bunu mekanik olarak ne korur (`import-linter`, ESLint sınır kuralı, ArchUnit vb.).
-
+## Sözleşmeler ve değişmezler
+Dışarıya verilen biçimler ve hiç bozulmayacak iş kuralları.
 - Henüz yok.
 
-## Bilinen sınırlar
+## Tuzaklar
+Yanıltıcı görünen yerler, iki kez düzeltilmiş hatalar, bilinen sınırlar.
+- Henüz yok.
 
-Yok.
+## Borçlar
+Görülen ama o işin parçası olmayan sorunlar: `- [iş no] sorun, yer, zararı`. Satır yalnız iş yapılınca veya kullanıcı vazgeçince silinir.
+- Henüz yok.

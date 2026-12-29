@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "packageStatus": "development",
   "minimumPowerShellVersion": "5.1",
   "copyFiles": [
@@ -9,100 +9,40 @@
       "target": "AGENTS.md"
     },
     {
+      "source": "sablon/kontrol.json",
+      "target": "kontrol.json"
+    },
+    {
       "source": "sablon/docs/DURUM.md",
       "target": "docs/DURUM.md"
-    },
-    {
-      "source": "sablon/docs/YOL_HARITASI.md",
-      "target": "docs/YOL_HARITASI.md"
-    },
-    {
-      "source": "sablon/docs/KARARLAR.md",
-      "target": "docs/KARARLAR.md"
     },
     {
       "source": "sablon/docs/PROJE.md",
       "target": "docs/PROJE.md"
     },
     {
-      "source": "sablon/docs/arastirma/BENIOKU.md",
-      "target": "docs/arastirma/BENIOKU.md"
+      "source": "sablon/docs/rehber/planla.md",
+      "target": "docs/rehber/planla.md"
     },
     {
-      "source": "sablon/docs/kurallar/sablonlar/PLAN.md",
-      "target": "docs/aktif-asama/PLAN.md"
+      "source": "sablon/docs/rehber/is-sablonu.md",
+      "target": "docs/rehber/is-sablonu.md"
     },
     {
-      "source": "sablon/docs/kurallar/sablonlar/KARARLAR.md",
-      "target": "docs/aktif-asama/KARARLAR.md"
+      "source": "sablon/docs/rehber/incele.md",
+      "target": "docs/rehber/incele.md"
     },
     {
-      "source": "sablon/docs/kurallar/sablonlar/GUNLUK.md",
-      "target": "docs/aktif-asama/GUNLUK.md"
+      "source": "sablon/docs/rehber/teslim.md",
+      "target": "docs/rehber/teslim.md"
     },
     {
-      "source": "sablon/docs/aktif-asama/arastirma/BENIOKU.md",
-      "target": "docs/aktif-asama/arastirma/BENIOKU.md"
+      "source": "sablon/docs/rehber/windows.md",
+      "target": "docs/rehber/windows.md"
     },
     {
-      "source": "sablon/docs/arsiv/BENIOKU.md",
-      "target": "docs/arsiv/BENIOKU.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/ARSIVLEME.md",
-      "target": "docs/kurallar/ARSIVLEME.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/INCELEME.md",
-      "target": "docs/kurallar/INCELEME.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/PLANLAMA.md",
-      "target": "docs/kurallar/PLANLAMA.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/GIT.md",
-      "target": "docs/kurallar/GIT.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/WINDOWS.md",
-      "target": "docs/kurallar/WINDOWS.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/sablonlar/PLAN.md",
-      "target": "docs/kurallar/sablonlar/PLAN.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/sablonlar/KARARLAR.md",
-      "target": "docs/kurallar/sablonlar/KARARLAR.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/sablonlar/GUNLUK.md",
-      "target": "docs/kurallar/sablonlar/GUNLUK.md"
-    },
-    {
-      "source": "sablon/docs/ACIK_KONULAR.md",
-      "target": "docs/ACIK_KONULAR.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/sablonlar/TASARIM.md",
-      "target": "docs/aktif-asama/TASARIM.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/sablonlar/TASARIM.md",
-      "target": "docs/kurallar/sablonlar/TASARIM.md"
-    },
-    {
-      "source": "sablon/docs/aktif-asama/arastirma/BENIOKU.md",
-      "target": "docs/kurallar/sablonlar/arastirma-BENIOKU.md"
-    },
-    {
-      "source": "sablon/docs/kurallar/betikler/sablon-kontrol.ps1",
-      "target": "docs/kurallar/betikler/sablon-kontrol.ps1"
-    },
-    {
-      "source": "sablon/docs/kurallar/betikler/arsivle.ps1",
-      "target": "docs/kurallar/betikler/arsivle.ps1"
+      "source": "sablon/docs/rehber/kontrol.py",
+      "target": "docs/rehber/kontrol.py"
     }
   ],
   "generatedFiles": [
@@ -111,7 +51,8 @@
     ".ai-sablon/kurulum.json"
   ],
   "pendingFeatures": [
-    "agent-session-validation"
+    "agent-session-validation",
+    "old-layout-migration"
   ],
   "knownAgentsCommonLfSha256": [
     "414edb38d43d2fffca13b91934cdf840cb4529a5ee71187c98b06e4cd9add9e7",
@@ -133,6 +74,7 @@
     "048c01d8ab24446636aac7ab1fe5c242950d1af79dac577d68c8694133d7735c",
     "87a382179e3cb4a967e93290c2af4a989eb3c9026a275af42f00ffff7e08fee8",
     "c9b651fa1413776e8badb6d55a91b77f647f26a5118c4980cc7c86949b7bb920",
-    "8661448d95d4318c9d00edc17c0bdc5d898dd45a578e1fefbb6f55ceeed9a4de"
+    "8661448d95d4318c9d00edc17c0bdc5d898dd45a578e1fefbb6f55ceeed9a4de",
+    "2581705d2d14a6072d1e6059b8169b74cb4334623e0fef25f3057d5f8fce5ac5"
   ]
 }
