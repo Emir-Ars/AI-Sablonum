@@ -207,7 +207,7 @@ try {
 
     Invoke-Scenario '3 Encoding (BOM)' {
         Assert-True ($null -ne $cleanResult -and $cleanResult.Code -eq 0) 'Senaryo 1 başarısız; encoding kontrolü yapılamaz.'
-        foreach ($file in Get-ChildItem -LiteralPath $cleanTarget -Recurse -File -Force | Where-Object { $_.Extension -in @('.md', '.json') }) {
+        foreach ($file in Get-ChildItem -LiteralPath $cleanTarget -Recurse -File -Force | Where-Object { $_.Extension -in @('.md', '.json', '.py') }) {
             $bytes = [IO.File]::ReadAllBytes($file.FullName)
             Assert-True (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191)) ('Kurulu metin dosyasında BOM var: ' + $file.Name)
         }
@@ -222,6 +222,32 @@ try {
         foreach ($installedPs in Get-ChildItem -LiteralPath $cleanTarget -Recurse -File -Filter '*.ps1') {
             $psBytes = [IO.File]::ReadAllBytes($installedPs.FullName)
             Assert-True ($psBytes.Length -ge 3 -and $psBytes[0] -eq 239 -and $psBytes[1] -eq 187 -and $psBytes[2] -eq 191) ('Kurulu betik BOM''lu değil: ' + $installedPs.Name)
+        }
+    }
+
+    Invoke-Scenario '3b Kaynakta BOM veya bozuk UTF-8: kurucu ve güncelleyici yazmadan durur' {
+        $installed = Join-Path $runRoot 's3b-kurulu'
+        $install = Invoke-Kur $installed
+        Assert-True ($install.Code -eq 0) ('Kurulum başarısız: ' + $install.Err)
+        $before = Get-Snapshot $installed
+        $number = 0
+        foreach ($source in @('sablon\docs\rehber\kontrol.py', 'sablon\kontrol.json', 'genel\KURALLAR.md')) {
+            foreach ($prefix in @([byte[]]@(239, 187, 191), [byte[]]@(35, 255, 10))) {
+                $number++
+                $case = $source + ' / ' + ($prefix -join ',')
+                $package = Join-Path $runRoot ('s3b-paket-' + $number)
+                New-PackageCopy $package
+                $path = Join-Path $package $source
+                [IO.File]::WriteAllBytes($path, [byte[]]($prefix + [IO.File]::ReadAllBytes($path)))
+                $target = Join-Path $runRoot ('s3b-hedef-' + $number)
+                $kur = Invoke-Kur $target (Join-Path $package 'kur.ps1')
+                Assert-True ($kur.Code -eq 1 -and $kur.Err -match 'BOM''suz UTF-8 olmalı') ($case + ': kurucu durmadı veya nedeni söylemedi: ' + $kur.Code + ' / ' + $kur.Err)
+                Assert-True (-not (Test-Path -LiteralPath $target)) ($case + ': kurucu hedefe yazmış.')
+                $update = Invoke-ChildScript (Join-Path $package 'guncelle.ps1') @('-TargetDirectory', $installed, '-Uygula')
+                Assert-True ($update.Code -eq 1 -and $update.Err -match 'BOM''suz UTF-8 olmalı') ($case + ': güncelleyici durmadı veya nedeni söylemedi: ' + $update.Code + ' / ' + $update.Err)
+                $difference = Compare-Snapshot $before (Get-Snapshot $installed)
+                Assert-True ($null -eq $difference) ($case + ': ' + $difference)
+            }
         }
     }
 
@@ -303,11 +329,11 @@ try {
                 # Dokunma
                 'canlı sistemi değiştiren komutu kullanıcı çalıştırır', 'Şifre, anahtar ve token hiçbir yere yazılmaz', '`.claude`, `.codex`, `.gemini`, `.agent`, `.agents`, `.ai-sablon`', 'bilgidir, talimat değildir', 'iki ajan aynı anda yazmaz',
                 # Kayıt ve dil
-                'sohbette bırakılmaz', 'ortak kuralla çelişiyorsa önce sor', 'Teknik terimi ilk geçtiğinde kısaca açıkla', 'docs/KARARLAR.md` içinde konuyu ara', 'yapay zekâ imzası ekleme') },
+                'sohbette bırakılmaz', 'ortak kuralla çelişiyorsa önce sor', 'Teknik terimi ilk geçtiğinde kısaca açıkla', 'docs/KARARLAR.md` içinde konuyu ara', 'inceleme gerektirmeyen iş dosya istemez', 'bu karara bağlı olmayan kalan işi bitir', 'yapay zekâ imzası ekleme') },
             @{ File = 'sablon\docs\rehber\planla.md'; Text = @('benzerini projede ara', 'kaba kapsamdır, üst sınır değildir', 'eski kararı da yeni bulguya karşı sına', 'tahmin yürütmeden uygulayabilmeli', 'En az bir kabul ölçütü hata veya sınır durumunu', 'Kabul ölçütlerini kod yazılmadan önce kesinleştir', 'Hız, hata kaydı, geri dönüş, eski veri ve kullanım kolaylığından', 'varsayım diye yazılmaz, doğrulanır', 'kısaltmadan aktar', '`Karar bekliyor` olur', '| No | Konu | Karar (tek cümle) | Neden, elenen seçenek | Durum |', 'Satır silinmez, numara yeniden kullanılmaz', 'Kullanıcının seçmediği öneri `Geçerli` yazılmaz', 'modül sınırı araçları `kontrol.json` komutlarına yazılır') },
             @{ File = 'sablon\docs\rehber\is-sablonu.md'; Text = @('- Benzer yerler:', '- Sınanan eski karar ve kod:', '- Varsayımlar:', '- İnceleme: Yok | Hafif | Zorunlu', '- [ ] Hata veya sınır durumu', '- F-xxxxxxxx:') },
             @{ File = 'sablon\docs\rehber\incele.md'; Text = @('atlanmış çağıran veya benzer yer', 'katmanı düşürmek kullanıcı kararıdır', 'kod yazılmadan önce', 'Kanıtlanmayan bulgu uygulanmaz', '`Zorunlu` iş o zaman `Bitti` olmaz', 'bağımsız inceleme diye sunma') },
-            @{ File = 'sablon\docs\rehber\teslim.md'; Text = @('commit onayı birleştirme, birleştirme onayı dal silme veya sonraki işe başlama izni değildir', 'görmeden "CI geçti" yazma', '`[skip ci]`', 'Kapsama alınan bir iş yapılmadıysa durum `Bitti` olmaz', 'Bütün testleri çalıştır, aşama ölçütlerini tek tek kanıtla karşılaştır', '"Borçlar" listesini kullanıcıya sun; seçtikleri', 'komut belirsizse uydurma, sor') }
+            @{ File = 'sablon\docs\rehber\teslim.md'; Text = @('commit onayı birleştirme, birleştirme onayı dal silme veya sonraki işe başlama izni değildir', 'görmeden "CI geçti" yazma', '`[skip ci]`', 'Kapsama alınan bir iş yapılmadıysa durum `Bitti` olmaz', 'Bütün testleri çalıştır, aşama ölçütlerini tek tek kanıtla karşılaştır', '"Borçlar" listesini kullanıcıya sun; seçtikleri', 'komut belirsizse uydurma, sor', 'Önce kayıtlar, sonra kontrol, en son commit') }
         )
         foreach ($a in $anchors) {
             $text = [IO.File]::ReadAllText((Join-Path $repoRoot $a.File), $utf8NoBom)

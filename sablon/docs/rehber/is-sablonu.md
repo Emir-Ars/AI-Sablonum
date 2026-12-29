@@ -19,8 +19,8 @@ Seçilen yol, etkilenen modüller, elenen seçenek ve nedeni.
 Çalışırken çıkan bulgular, işe yaramayan denemeler ve plan değişiklikleri. Kısa satırlar.
 
 ## Açıklanan bulgular
-`kontrol` bulgusu bilerek yapılan bir değişiklikten geliyorsa buraya, bulgu başına bir satır:
-- F-xxxxxxxx: neden gerekli olduğu
+`kontrol` bulgusu bilerek yapılan bir değişiklikten geliyorsa buraya, bulgu başına en az 20 karakterlik bir neden:
+- F-xxxxxxxx: neden gerekli
 
 ## Sonuç
 Ne değişti, ne eksik kaldı, sıradaki adım. İnceleme yapıldıysa kimin yaptığı, bulgu ve sonucu.

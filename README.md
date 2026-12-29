@@ -128,7 +128,7 @@ python docs/rehber/kontrol.py --taze-mi    # son yeşil sonuç şimdiki kod içi
 ```
 
 - Komutlar yukarıdakiler olmak zorunda değil; projenin gerçek komutlarını yaz. Modül sınırını ve karmaşıklığı betik kendisi ölçmez, dilin aracı ölçer (Python'da import-linter, JavaScript'te dependency-cruiser, Java'da ArchUnit).
-- Bulgu hata demek değildir, gerekçe ister. Değişiklik bilerek yapıldıysa ajan iş dosyasına `F-1a2b3c4d: neden gerekli olduğu` satırını ekler. Açıklanan bulgu listede görünmeye devam eder; gizli bilgi açıklamayla kapanmaz.
+- Bulgu hata demek değildir, gerekçe ister. Değişiklik bilerek yapıldıysa ajan iş dosyasına `F-1a2b3c4d: os içe aktarması eklentileri kaydediyor` gibi bir satır ekler; neden en az 20 karakter olmalıdır. Açıklanan bulgu listede görünmeye devam eder; gizli bilgi açıklamayla kapanmaz.
 - `fileLimits` kuralların ve durum notunun yeniden şişmesini önler. Uzun özel kuralın varsa sınırı sen yükselt.
 - Betik zayıf ama geçen testi, ustaca yumuşatılmış beklentiyi ve yanlış anlaşılmış isteği yakalayamaz. Bunlar için kabul ölçütü ve bağımsız inceleme vardır.
 
@@ -159,7 +159,7 @@ jobs:
         run: python docs/rehber/kontrol.py --temel "${{ github.event.before }}"
 ```
 
-`fetch-depth: 0` geçmişin tamamını indirir; betik farkı onunla bulur. Ana dala push'ta karşılaştırma bir önceki commit ile yapılır, yoksa fark boş çıkar.
+`fetch-depth: 0` geçmişin tamamını indirir; betik farkı onunla bulur. Ana dala push'ta karşılaştırma bir önceki commit ile yapılır, yoksa fark boş çıkar. Deponun ilk push'unda önceki commit yoktur ve GitHub yalnız sıfırlardan oluşan bir kimlik gönderir; betik o zaman bütün depoyu yeni sayar, eski kodda duran işaretler de o koşuda bulgu olur.
 
 ## Kurulu projeyi güncelleme
 
@@ -188,7 +188,7 @@ powershell.exe -NoProfile -File .\guncelle.ps1 -TargetDirectory "C:\Projeler\Pro
 - Betik yalnız `kur.ps1` ile kurulmuş projeler içindir ve yedekten geri yükleme yapmaz; geri almak için yedek klasöründeki dosyayı kendin kopyalarsın.
 
 
-Güncellemeden sonra ajana şunu söyle: "Ortak kısım güncellendi. Projeye özel kurallarda ve docs/rehber/proje-*.md dosyalarında artık ortak kurala girmiş veya onunla çelişen maddeleri listele. Değişiklik yapma, önce listeyi göster." Silmek veya değiştirmek senin kararındır. `kontrol.py` yenilendiyse sonraki kontrol bunu `kontrol ayarı` bulgusu olarak gösterir; nedeni "şablon güncellemesi" diye yazılır.
+Güncellemeden sonra ajana şunu söyle: "Ortak kısım güncellendi. Projeye özel kurallarda ve docs/rehber/proje-*.md dosyalarında artık ortak kurala girmiş veya onunla çelişen maddeleri listele. Değişiklik yapma, önce listeyi göster." Silmek veya değiştirmek senin kararındır. `kontrol.py` yenilendiyse sonraki kontrol bunu `kontrol ayarı` bulgusu olarak gösterir; açıklaması `F-1a2b3c4d: şablon v0.6.1 güncellemesi ile kontrol.py yenilendi` gibi yazılır.
 
 ### Eski düzendeki projeler
 
@@ -235,7 +235,7 @@ docs/
 
 | Ağırlık | Ne zaman | Ne yapılır | Ne yazılır |
 |---|---|---|---|
-| Hafif | Tek oturumda biter, kolay geri alınır, sözleşme ve veri değişmez | Yap, test et, `kontrol` | Yalnız commit mesajı |
+| Küçük | Tek oturumda biter, kolay geri alınır, sözleşme ve veri değişmez, inceleme gerekmez | Yap, test et, `kontrol` | Yalnız commit mesajı |
 | Normal | Kalan işler | Önce iş dosyası, sonra kod | Bir iş dosyası, gerekirse karar satırı |
 | Büyük | Birden çok oturum veya aşama | Yol haritası, parça başına yeni oturum | Yol haritası ve iş dosyaları |
 | Riskli (her boyda) | Para, veri kaybı, güvenlik, sessiz yanlış sonuç | Tasarım ve kod bağımsız incelenir | Bulgu ve sonucu iş dosyasında |
@@ -275,9 +275,11 @@ Başlattığın işin çalışma dalına commit ve push'u o işin parçasıdır;
 
 ## Biten iş ve aşama
 
+Kapanış sırası hep aynıdır: önce iş dosyası, `docs/PROJE.md` ve `docs/DURUM.md` güncellenir, sonra `kontrol` yeşil olur, en son kod ve kayıtlar birlikte commit edilir. Kontrolden sonra değişen `docs/DURUM.md` veya `docs/PROJE.md` yeşil sonucu geçersiz kılar.
+
 Biten iş dosyası yerinde kalır, taşınmaz. Sonradan çıkan hata yeni bir iş olur ve eskisine bağlanır. Böylece bağlantılar kırılmaz, ajan da eski işi yalnız ararken görür.
 
-"2. aşamayı kapat" dediğinde ajan bütün testleri çalıştırır, aşama ölçütlerini kanıtla karşılaştırır, `docs/PROJE.md` dosyasında eskiyen satırı siler, bekleyen kararları ve "Borçlar" listesini sana sunar ve yol haritası satırını kapatır. Seçtiğin borçlar sonraki aşamanın ilk işi olur. Sonraki aşamayı sen başlatırsın.
+"2. aşamayı kapat" dediğinde ajan `docs/PROJE.md` dosyasında eskiyen satırı siler, bekleyen kararları ve "Borçlar" listesini sana sunar, bütün testleri çalıştırır, aşama ölçütlerini kanıtla karşılaştırır ve yol haritası satırını kapatır. Seçtiğin borçlar sonraki aşamanın ilk işi olur. Sonraki aşamayı sen başlatırsın.
 
 ## Kuralları değiştirmek
 
@@ -301,7 +303,7 @@ Biten iş dosyası yerinde kalır, taşınmaz. Sonradan çıkan hata yeni bir i�
 | `MODEL_SECIMI.md` | Hangi işe hangi model |
 | `docs/DURUM.md`, `docs/OLAY_DEFTERI.md` | Şablonun güncel durumu; şablonun engelleyemediği kaçışlar |
 | `tests/kur-smoke.ps1` | Kurucu ve güncelleyicinin duman testi (Windows) |
-| `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini Git geçmişiyle karşılaştırır (tam geçmiş gerekir) |
+| `tests/bilinen-hashler.ps1` | Eski ortak kural hash listesini ana dalda yayımlanmış metinlerle karşılaştırır (tam geçmiş gerekir) |
 | `tests/test_kontrol.py`, `tests/test_paket.py` | Kontrol betiğinin ve kurulan paketin testleri (Linux ve Windows) |
 | `gorseller/akis.svg` | Akış görseli |
 

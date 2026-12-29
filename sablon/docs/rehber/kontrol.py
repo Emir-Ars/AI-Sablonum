@@ -4,7 +4,8 @@
   python docs/rehber/kontrol.py              Komutları çalıştırır ve farkı tarar.
   python docs/rehber/kontrol.py --fark       Yalnız farkı tarar, bütün bulguları gösterir.
   python docs/rehber/kontrol.py --taze-mi    Son yeşil sonuç şimdiki kod için geçerli mi, onu söyler.
-  python docs/rehber/kontrol.py --temel REF  Farkı bu dal veya commit ile karşılaştırır.
+  python docs/rehber/kontrol.py --temel REF  Farkı bu dal veya commit ile karşılaştırır. Yalnız sıfırlardan oluşan
+                                             kimlik (dalın ilk push'u) boş depo sayılır.
 
 Çıkış kodu: 0 yeşil, 1 kırmızı, 2 kontrol yapılamadı.
 
@@ -14,9 +15,10 @@ Ayarlar proje kökündeki kontrol.json içindedir. Zorunlu tek alan "commands":
 İsteğe bağlı alanlar ve varsayılanları DEFAULTS içindedir.
 
 Bulgu, hata demek değildir; gerekçe ister. Değişiklik bilerek yapıldıysa açıklama dosyasına
-"F-1a2b3c4d: neden gerekli olduğu" satırı eklenir. Açıklanan bulgu yeşile engel olmaz ama listede ve sonuçta
-görünür. Gizli bilgi açıklamayla kapanmaz. explanationFiles ve baseBranch tabandaki kontrol.json'dan okunur;
-aynı farkta yapılan değişiklikleri kendilerini aklamaya yaramaz.
+"F-1a2b3c4d: os içe aktarması eklentileri kaydediyor" gibi, nedeni en az 20 karakter olan bir satır eklenir.
+Açıklanan bulgu yeşile engel olmaz ama listede ve sonuçta görünür. Gizli bilgi açıklamayla kapanmaz.
+explanationFiles ve baseBranch tabandaki kontrol.json'dan okunur; aynı farkta yapılan değişiklikleri
+kendilerini aklamaya yaramaz.
 
 Yakalayamadıkları: zayıf ama geçen test, inceltilmiş beklenti, sessizce daraltılmış kapsam, yanlış anlaşılmış
 istek ve komutun çağırdığı betiğin içinde gizlenen hata. Yerel kayıt elle de yazılabilir; bağlayıcı sonuç,
@@ -54,6 +56,7 @@ DEFAULTS = {
 COMMAND_KEYS = {"name", "run", "runWindows", "timeoutSeconds"}
 DEFAULT_TIMEOUT = 900
 MIN_REASON = 20
+ZERO_ID = re.compile(r"0{40}|0{64}")  # GitHub, dalın ilk push'unda önceki commit yerine bunu gönderir.
 SHOWN_FINDINGS = 8
 TAIL_LINES = 10
 LINE_WIDTH = 200
@@ -284,7 +287,7 @@ def listed(raw):
 
 def resolve_base(root, wanted, branch):
     """Karşılaştırılacak commit'i ve adını verir; bulamazsa sessizce boş fark saymaz."""
-    if git(root, "rev-parse", "--verify", "-q", "HEAD", optional=True) is None:
+    if ZERO_ID.fullmatch(wanted) or git(root, "rev-parse", "--verify", "-q", "HEAD", optional=True) is None:
         return git(root, "hash-object", "-t", "tree", "--stdin", data=b"").decode().strip(), "ilk commit öncesi"
     if wanted:
         return merge_base(root, [wanted, f"origin/{wanted}"])
@@ -782,7 +785,7 @@ def run_all(root, config, wanted_base):
     explainable = [finding for finding in waiting if finding.can_be_explained]
     if explainable and places:
         say(f'Bulguyu düzelt. Bilerek yapıldıysa {" veya ".join(places)} dosyasına '
-            f'"{explainable[0].id}: neden gerekli olduğu" gibi bir satır ekle.')
+            f'"{explainable[0].id}: neden gerekli" biçiminde, nedeni en az {MIN_REASON} karakter olan bir satır ekle.')
     if len(explainable) < len(waiting):
         say("Gizli bilgi açıklamayla kapanmaz: değeri dosyadan çıkar; gerçekse anahtarı iptal edip yenile.")
     failed = [result for result in results if result["problem"]]

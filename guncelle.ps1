@@ -240,9 +240,10 @@ try {
         if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw ('Kaynak dosya eksik: ' + $copy.source) }
         [byte[]]$sourceBytes = [IO.File]::ReadAllBytes($sourcePath)
         $sourceHash = Get-BytesHash $sourceBytes
-        if ($copy.source.EndsWith('.md')) {
-            if ($sourceBytes.Length -ge 3 -and $sourceBytes[0] -eq 239 -and $sourceBytes[1] -eq 187 -and $sourceBytes[2] -eq 191) { throw ('Markdown kaynağı BOM içeriyor: ' + $copy.source) }
-            $utf8.GetString($sourceBytes) | Out-Null
+        if ([IO.Path]::GetExtension($copy.source) -in @('.md', '.json', '.py')) {
+            $isPlainUtf8 = -not ($sourceBytes.Length -ge 3 -and $sourceBytes[0] -eq 239 -and $sourceBytes[1] -eq 187 -and $sourceBytes[2] -eq 191)
+            try { $utf8.GetString($sourceBytes) | Out-Null } catch { $isPlainUtf8 = $false }
+            if (-not $isPlainUtf8) { throw ('Kaynak dosya BOM''suz UTF-8 olmalı: ' + $copy.source) }
         }
         if ($copy.source.EndsWith('.ps1') -and ($sourceBytes.Length -lt 3 -or $sourceBytes[0] -ne 239 -or $sourceBytes[1] -ne 187 -or $sourceBytes[2] -ne 191)) { throw ('PowerShell betiği UTF-8 BOM içermeli: ' + $copy.source) }
         $sourceFiles.Add([pscustomobject]@{path=$copy.source; sha256=$sourceHash})

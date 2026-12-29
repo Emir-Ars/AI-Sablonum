@@ -12,7 +12,7 @@
   <text x="200" y="103" text-anchor="middle" font-size="12" fill="#5F5E5A">docs/arastirma/ → docs/YOL_HARITASI.md</text>
 
   <rect x="390" y="58" width="340" height="60" rx="8" fill="#F1EFE8" stroke="#888780"/>
-  <text x="560" y="83" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A">Hafif iş</text>
+  <text x="560" y="83" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A">Küçük iş</text>
   <text x="560" y="103" text-anchor="middle" font-size="12" fill="#5F5E5A">Dosya açılmaz: yap, test et, kontrol</text>
 
   <path d="M200 120 L200 152" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#ok)"/>

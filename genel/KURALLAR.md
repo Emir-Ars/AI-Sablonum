@@ -29,7 +29,7 @@
 ## Önce sor
 - Ana dala commit ve push, birleştirme, dal silme, canlı yayın, yıkıcı komut (`--force`, `reset --hard`, `clean`, toplu silme).
 - Mimari seçim, yeni bağımlılık, dış sözleşme, veri biçimi, güvenlik, gizli ayar, kapsam veya kabul ölçütü değişikliği.
-- Yalnız takılan parça için dur, işin kalanını bitir. Listede olmayan, geri alınabilir ayrıntıya kendin karar ver ve özette söyle.
+- Yalnız takılan parça için dur; bu karara bağlı olmayan kalan işi bitir. Listede olmayan, geri alınabilir ayrıntıya kendin karar ver ve özette söyle.
 - Çalışma dalına commit ve push işin parçasıdır, sorulmaz. Dosyaları tek tek ekle, yapay zekâ imzası ekleme.
 
 ## Dokunma
@@ -42,7 +42,7 @@
 - Başlarken ve sohbet özetlendikten sonra: `docs/DURUM.md`, `git status --short`, `git log --oneline -5`, sürüyorsa iş dosyası.
 - Koddan anlaşılmayan proje bilgisi, komutlar, sınırlar: `docs/PROJE.md`.
 - Eski kararlar ve elenen yollar: `docs/KARARLAR.md` içinde konuyu ara. Eski işler: `docs/isler/` içinde ara, baştan okuma.
-- Tek oturumda biten, kolay geri alınan, sözleşme ve veri değiştirmeyen iş dosya istemez. Kalan her iş: önce `docs/rehber/planla.md`.
+- Tek oturumda biten, kolay geri alınan, sözleşme ve veri değiştirmeyen, inceleme gerektirmeyen iş dosya istemez. Kalan her iş: önce `docs/rehber/planla.md`.
 - Para, veri kaybı, güvenlik veya sessiz yanlış sonuç riski: `docs/rehber/incele.md`.
 - Commit, CI, iş ve aşama kapatma: `docs/rehber/teslim.md`. PowerShell ve dosya kodlaması: `docs/rehber/windows.md`.
 - Karar, işe yaramayan deneme ve yarım kalan iş sohbette bırakılmaz, oluştuğunda tek yere yazılır. Bağlam uzarsa `docs/DURUM.md` dosyasını güncelleyip yeni oturum öner.

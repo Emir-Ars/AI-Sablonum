@@ -26,7 +26,7 @@ Bunların yeni düzende karşılığı yok. Eksikliği hissedilirse `docs/OLAY_D
 - `sablon-kontrol.ps1` içindeki belge denetimleri: kırık göreli bağlantı, karar numarası bütünlüğü, plan ile tasarım başlığı eşleşmesi, `Zorunlu` incelemenin kaydı, `.md` ve `.ps1` BOM denetimi, son commit mesajında yapay zekâ imzası, kapanmış arşivde değişiklik, `[HARITA]` listesi. İmza, BOM ve inceleme kuralı metinde duruyor ama artık makine denetlemiyor; ötekiler eski belge düzeniyle birlikte kalktı.
 - Kapanış önkoşullarının makineyle denetlenmesi (`arsivle.ps1`): bütün adımlar bitmiş mi, kapanış kaydı var mı.
 - Aşamaya özel kural bölümü. Yalnız bir işi ilgilendiren kural o işin dosyasına yazılır.
-- Küçük işin "en fazla iki dosya" sınırı. Yerini risk ölçütü aldı: tek oturumda biten, kolay geri alınan, sözleşme ve veri değiştirmeyen iş plan dosyası istemez.
+- Küçük işin "en fazla iki dosya" sınırı. Yerini risk ölçütü aldı: tek oturumda biten, kolay geri alınan, sözleşme ve veri değiştirmeyen, inceleme gerektirmeyen iş plan dosyası istemez.
 - Planlama özetinin sekiz zorunlu alanı. Yerini üç soruluk özet aldı.
 - Tekrar incelemede yaklaşık 15 araç çağrısı sınırı, bölünen adımda inceleme katmanının ayrıca belirlenmesi.
 - `docs/PROJE.md` içindeki `Son doğrulanan commit`, "Teknoloji" ve "Klasör yapısı"; karar satırındaki `Kapsam` ve `Kısmen değişti`.

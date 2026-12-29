@@ -2,6 +2,7 @@
 
 Gerçek kurucu (kur.ps1) yalnız Windows'ta çalıştığı için onu tests/kur-smoke.ps1 dener; buradakiler Linux'ta da koşar.
 """
+import importlib.util
 import json
 import os
 import re
@@ -18,6 +19,14 @@ CORE = REPO / "genel" / "KURALLAR.md"
 GUIDES = REPO / "sablon" / "docs" / "rehber"
 TEST_COMMAND = {"name": "testler", "run": "{python} -m unittest discover -s tests"}
 SAMPLE_TEST = "import unittest\n\n\nclass SampleTest(unittest.TestCase):\n    def test_sum(self):\n        self.assertEqual(4, 2 + 2)\n"
+
+
+def load_kontrol():
+    spec = importlib.util.spec_from_file_location("kurulan_kontrol", GUIDES / "kontrol.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclass, modülü burada arar.
+    spec.loader.exec_module(module)
+    return module
 
 
 class InstalledProject(unittest.TestCase):
@@ -108,12 +117,67 @@ class InstalledProject(unittest.TestCase):
         code, output = self.kontrol()
         self.assertEqual(1, code, output)  # Boş biçimdeki örnek satır açıklama sayılmaz.
         finding = re.search(r"BULGU (F-[0-9a-f]{8}) src/app\.py", output).group(1)
-        self.assertIn("- F-xxxxxxxx: neden gerekli olduğu", form)
-        self.write("docs/isler/1-ilk.md", form.replace(
-            "- F-xxxxxxxx: neden gerekli olduğu", f"- {finding}: Eklenti kaydı bu içe aktarmanın yan etkisine dayanıyor."))
+        sample = re.search(r"(?m)^- F-xxxxxxxx: .*$", form).group()
+        self.write("docs/isler/1-ilk.md", form.replace("F-xxxxxxxx", finding))
+        code, output = self.kontrol()
+        self.assertEqual(1, code, output)  # Yalnız numarayı yazıp örnek metni bırakmak da açıklama değildir.
+        self.write("docs/isler/1-ilk.md", form.replace(sample, f"- {finding}: Eklenti kaydı bu içe aktarmanın yan etkisine dayanıyor."))
         code, output = self.kontrol()
         self.assertEqual(0, code, output)
         self.assertIn("1 açıklanmış", output)
+
+
+    def test_delivery_order_keeps_the_result_fresh(self):
+        """teslim.md sırası: kayıtlar, kontrol, sonucu iş dosyasına yazma, tek commit. Sonunda yeşil hâlâ geçerli olmalı."""
+        self.use_real_command()
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "ilk")
+        self.git("checkout", "-q", "-b", "is-1")
+        job = (self.root / "docs/rehber/is-sablonu.md").read_text(encoding="utf-8")
+        self.write("src/app.py", "x = 1\n")
+        self.write("docs/isler/1-ilk.md", job)
+        for path in ("docs/DURUM.md", "docs/PROJE.md"):
+            self.write(path, (self.root / path).read_text(encoding="utf-8") + "- güncel\n")
+        code, output = self.kontrol()
+        self.assertEqual(0, code, output)
+        self.write("docs/isler/1-ilk.md", job + "\nKontrol yeşil, 1 test geçti.\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "iş ve kayıtları")
+        code, output = self.kontrol("--taze-mi")
+        self.assertEqual(0, code, output)
+        # Ters sıra: kontrolden sonra yazılan durum notu sonucu bayatlatır.
+        self.write("docs/DURUM.md", (self.root / "docs/DURUM.md").read_text(encoding="utf-8") + "- sonradan\n")
+        code, output = self.kontrol("--taze-mi")
+        self.assertEqual(1, code, output)
+
+
+class GuideTexts(unittest.TestCase):
+    def test_delivery_guide_writes_records_before_the_check_and_the_commit(self):
+        text = (GUIDES / "teslim.md").read_text(encoding="utf-8")
+        headings = re.findall(r"(?m)^## (.+)$", text)
+        records, check, commit = (
+            next((n for n, title in enumerate(headings) if word in title), -1) for word in ("Kayıt", "Kontrol", "Commit"))
+        self.assertNotIn(-1, (records, check, commit), headings)
+        self.assertLess(records, check)
+        self.assertLess(check, commit)
+        body = re.split(r"(?m)^## .+$", text)[1 + records]
+        for record in ("İş dosyasında", "docs/DURUM.md", "docs/PROJE.md", "docs/KARARLAR.md"):
+            self.assertIn(record, body)
+
+    def test_every_documented_explanation_would_be_accepted(self):
+        kontrol = load_kontrol()
+        texts = [REPO / "README.md", REPO / "SURUM_NOTLARI.md", CORE, GUIDES / "kontrol.py", *GUIDES.glob("*.md")]
+        examples = [line for path in texts for line in re.findall(r"F-[0-9a-f]{8}: [^`\"\n]+", path.read_text(encoding="utf-8"))]
+        self.assertGreaterEqual(len(examples), 3)
+        self.assertEqual([], [line for line in examples if not kontrol.reason_in(line)])
+
+    def test_installed_sources_are_utf8_without_bom(self):
+        for item in PACKAGE["copyFiles"]:
+            body = (REPO / item["source"]).read_bytes()
+            with self.subTest(item["source"]):
+                body.decode("utf-8")
+                self.assertFalse(body.startswith(b"\xef\xbb\xbf"))
+        self.assertTrue((GUIDES / "kontrol.py").read_bytes().startswith(b"#!/usr/bin/env python3\n"))
 
 
 class PackageBudget(unittest.TestCase):
