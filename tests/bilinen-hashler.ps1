@@ -2,6 +2,8 @@
 param()
 
 # Geçmişte yayımlanan ortak kısımlar kaybolmasın diye paket listesini tam Git geçmişiyle karşılaştırır.
+# Yayımlanan metin, origin/main dalının kendi sırasındaki metindir. Birleşmemiş daldaki ara metinler sayılmaz:
+# sayılsaydı listeye girmeleri gerekir, dal tek commit olarak birleşince de listede fazla kalırlardı.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $utf8 = New-Object Text.UTF8Encoding($false, $true)
@@ -71,7 +73,13 @@ try {
     $shallow = & git -C $repoRoot rev-parse --is-shallow-repository
     if ($LASTEXITCODE -ne 0) { throw 'Git depo bilgisi okunamadı.' }
     if ($shallow -eq 'true') { throw 'Bilinen hash denetimi için tam geçmiş gerekir; sığ klon desteklenmez.' }
-    $commits = @(& git -C $repoRoot rev-list HEAD)
+    $published = 'HEAD'
+    $mainCommit = & git -C $repoRoot rev-parse --verify -q 'refs/remotes/origin/main'
+    if ($LASTEXITCODE -eq 0 -and $mainCommit) {
+        $published = & git -C $repoRoot merge-base HEAD $mainCommit
+        if ($LASTEXITCODE -ne 0 -or -not $published) { throw 'Dal ile origin/main arasında ortak geçmiş bulunamadı.' }
+    }
+    $commits = @(& git -C $repoRoot rev-list --first-parent $published)
     if ($LASTEXITCODE -ne 0) { throw 'Git geçmişi okunamadı.' }
 
     $version = $utf8.GetString([IO.File]::ReadAllBytes((Join-Path $repoRoot 'surum.json'))) | ConvertFrom-Json

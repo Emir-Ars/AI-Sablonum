@@ -14,7 +14,7 @@
 
 - `tests/kur-smoke.ps1` (Windows PowerShell 5.1, CI): kurulum, güncelleme, eski düzen (gerçek v0.5.0 paketi) ve kurulan kontrol betiği senaryoları.
 - `tests/test_kontrol.py`, `tests/test_paket.py` (Linux ve Windows, CI): kontrol betiği, ilk gün akışı, boyut bütçesi.
-- `tests/bilinen-hashler.ps1` (CI): eski ortak kural hash listesi Git geçmişiyle aynı.
+- `tests/bilinen-hashler.ps1` (CI): eski ortak kural hash listesi ana dalda yayımlanmış metinlerle aynı. Birleşmemiş dalın ara metni listeye yazılmaz.
 
 ## Açık kalan / sınırlar
 

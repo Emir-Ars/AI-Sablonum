@@ -973,6 +973,47 @@ try {
         Assert-True ($null -eq $difference) $difference
     }
 
+    Invoke-Scenario 'H1 Bilinen hash denetimi: yayımlanan metin aranır, birleşmemiş dalın ara metni aranmaz' {
+        $root = Join-Path $runRoot 'h1'
+        foreach ($name in @('tests', 'genel')) { New-Item -ItemType Directory -Force -Path (Join-Path $root $name) | Out-Null }
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'tests\bilinen-hashler.ps1') -Destination (Join-Path $root 'tests')
+        $null = Invoke-TestGit $root @('init', '-q', '-b', 'main')
+        $hashOf = { param($Word) Get-TextLfHash ('Ortak ' + $Word + "`n`n") }
+        $save = {
+            param([string]$Word, [string[]]$KnownWords)
+            Write-TextNoBom (Join-Path $root 'genel\KURALLAR.md') ('Ortak ' + $Word + "`n`n## Projeye özel kurallar`n")
+            $known = @($KnownWords | ForEach-Object { & $hashOf $_ })
+            Write-TextNoBom (Join-Path $root 'surum.json') (ConvertTo-Json -InputObject ([pscustomobject]@{ schemaVersion = 2; knownAgentsCommonLfSha256 = $known }))
+            $null = Invoke-TestGit $root @('add', '-A')
+            $null = Invoke-TestGit $root @('commit', '-q', '--allow-empty', '-m', $Word)
+        }
+        $expect = {
+            param([string]$Step, [int]$Code, [string]$Pattern)
+            $result = Invoke-ChildScript (Join-Path $root 'tests\bilinen-hashler.ps1') @()
+            Assert-True ($result.Code -eq $Code -and $result.Out -match $Pattern) ($Step + ': ' + $result.Code + ' / ' + $result.Out + $result.Err)
+        }
+        & $save 'bir' @()
+        & $save 'iki' @('bir')
+        $null = Invoke-TestGit $root @('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        & $expect 'Ana dal' 0 'EKSİK=0 FAZLA=0'
+        $null = Invoke-TestGit $root @('checkout', '-q', '-b', 'is')
+        & $save 'üç' @('bir')
+        & $expect 'Dalda yayımlanmış metin eksik' 1 ('EKSİK: ' + (& $hashOf 'iki'))
+        & $save 'üç' @('bir', 'iki')
+        & $expect 'Dalda ilk değişiklik' 0 'EKSİK=0 FAZLA=0'
+        & $save 'dört' @('bir', 'iki')
+        & $expect 'Dalda ikinci değişiklik' 0 'EKSİK=0 FAZLA=0'
+        $null = Invoke-TestGit $root @('checkout', '-q', 'main')
+        & $save 'dört' @('bir', 'iki')
+        $null = Invoke-TestGit $root @('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        & $expect 'Tek commit olarak birleşince' 0 'EKSİK=0 FAZLA=0'
+        & $save 'dört' @('bir', 'iki', 'üç')
+        & $expect 'Hiç yayımlanmamış metin listede' 1 ('FAZLA: ' + (& $hashOf 'üç'))
+        $null = Invoke-TestGit $root @('update-ref', '-d', 'refs/remotes/origin/main')
+        & $save 'dört' @('bir')
+        & $expect 'Uzak dal bilgisi yokken' 1 ('EKSİK: ' + (& $hashOf 'iki'))
+    }
+
     Invoke-Scenario 'K1 Kurulan kontrol.py: komut yokken yeşil vermez, gerçek testle yeşil, sınır aşılınca kırmızı' {
         $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($null -eq $python) { Skip-OnlyLocally 'python komutu yok.' }
