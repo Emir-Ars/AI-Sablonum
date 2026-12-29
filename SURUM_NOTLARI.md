@@ -2,6 +2,14 @@
 
 Yeni sürüm en üsttedir. Kurulu bir projeyi güncelleme yolu `README.md` içindedir.
 
+## v0.7.0: eski düzenden geçiş
+
+Kurallar ve rehberler değişmedi. `guncelle.ps1` artık v0.2.0 ile v0.5.0 arası projeleri iş dosyası düzenine geçiriyor; önce rapor verir, `-Uygula` ile yazar, `-GeriAl` ile geri alır. Hangi dosyanın nereye gittiği ve ne zaman durduğu `README.md` "Eski düzendeki projeler" bölümündedir.
+
+- Eski dosyaların içi değiştirilmez, `docs/arsiv/eski-duzen/` altında durur. Betiğin çevirdiği tek içerik karar dizinidir; tek satırı bile okuyamazsa dosyayı yerinde bırakır.
+- Anlam isteyen iş (açık konuları dağıtmak, `docs/PROJE.md` dosyasını yeni başlıklara geçirmek, eski CI adımını değiştirmek) `docs/isler/0-yeni-duzene-gecis.md` içinde ölçüt olarak yazılıdır.
+- v0.6.0 kurulu projede yalnız kurulum kaydındaki sürüm değişir.
+
 ## v0.6.0: kısa çekirdek, iş başına tek dosya, tek kontrol betiği
 
 Aşama, alt adım, tasarım ve günlük belgelerinin yerini iş başına tek dosya aldı. Kurallar yarıdan fazla kısaldı ve sık atlanan davranışların bir kısmı metinden betiğe taşındı.
@@ -41,7 +49,7 @@ Bunların yeni düzende karşılığı yok. Eksikliği hissedilirse `docs/OLAY_D
 
 ### Kurulu projeler
 
-v0.5.0 ve öncesi bir projeye `guncelle.ps1` çalıştırırsan hiçbir dosyaya dokunmadan durur. Nedeni: güncelleyici `AGENTS.md` dosyasını yenileyip doldurduğun aşama belgelerini koruyacağı için ajan iki ayrı kural takımını aynı anda görürdü. Açık aşama eski düzende biter; geçiş adımı ayrı bir değişiklikle gelecek.
+v0.6.0 paketi v0.5.0 ve öncesi projede hiçbir dosyaya dokunmadan durur, çünkü ajan iki ayrı kural takımını aynı anda görürdü. Geçiş adımı v0.7.0 ile geldi; açık aşama önce eski düzende biter.
 
 ## v0.3.2 – v0.5.0: eski düzen
 
