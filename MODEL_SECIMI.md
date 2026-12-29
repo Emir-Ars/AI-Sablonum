@@ -14,7 +14,9 @@
 
 ## Hızlı Karar Kartı (3 Saniyede Model Seç)
 
-Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komuta** ve `docs/aktif-asama/PLAN.md` tablosundaki **`İnceleme`** sütununa (`Yok` / `Hafif` / `Zorunlu`) bak.
+Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komuta** ve iş dosyasındaki (`docs/isler/`) **`İnceleme`** satırına (`Yok` / `Hafif` / `Zorunlu`) bak.
+
+> Eski düzendeki (v0.5.0 ve öncesi) projede `İnceleme`, `PLAN.md` tablosunun sütunudur. Aşağıdaki istemlerin o düzene göre yazılmış hâli bu dosyanın `1fbceb1` commit'indeki sürümündedir.
 
 **Seçim yalnız kaliteye göre yapıldı; fiyat ve hız hiçbir seçimi etkilemez.** Puanın `100` olması, o adımın baktığı bütün testlerde en iyi sonucu almak demektir. **2 puan ve altındaki fark beraberliktir.** `†` = modelin bu adımda henüz yayımlanmamış testi var; yanındaki *en kötü* sayısı, o testlerde listenin sonuncusu çıksaydı alacağı puandır. Beraberlikte *en kötü* puanı yüksek olan önce yazılır.
 
@@ -52,7 +54,7 @@ Hangi kodun kritik olduğunu tahmin etmene gerek yok: yalnız vereceğin **komut
 
 Bu modellerin hiçbirinde `Low` ve `Medium` önerilmez.
 
-### İkinci Göz (`INCELEME.md`): Kim İncelesin?
+### İkinci Göz (`incele.md`): Kim İncelesin?
 
 **R** = gerçek hataların kaçını yakaladı, **P** = bulduklarının kaçı gerçek hataydı. Kaçan hata yanlış alarmdan pahalıya mal olduğu için önce R'ye bakılır.
 
@@ -70,20 +72,20 @@ Bu modellerin hiçbirinde `Low` ve `Medium` önerilmez.
 
 Test sonucunu her zaman terminal çıktısından doğrula. GPT modelleri doğrudan API'de engelle karşılaştığında bunu yaklaşık beşte bir oranında gizledi (Bölüm 4).
 
-### Kopyala-Yapıştır İkinci Göz İnceleme İstemi (`INCELEME.md`)
+### Kopyala-Yapıştır İkinci Göz İnceleme İstemi (`incele.md`)
 
-Alt aşama dalında kod yazımı bitip testler terminalde doğrulandıktan sonra, **dal `main`'e birleştirilmeden / push edilmeden önce** ayrı bir ikinci göz oturumunda kullanılır (model için üstteki tabloya bak). Yerel dal akışında PR açılmadığı için `/code-review` eklentisi yerine bu doğrudan istem tercih edilir; `PLAN.md` kabul ölçütüne ve `TASARIM.md` / `PROJE.md` sözleşmelerine göre bakar, fazladan alt-ajan kotası yakmaz.
+İşin çalışma dalında kod yazımı bitip testler terminalde doğrulandıktan sonra, **dal `main`'e birleştirilmeden / push edilmeden önce** ayrı bir ikinci göz oturumunda kullanılır (model için üstteki tabloya bak). Yerel dal akışında PR açılmadığı için `/code-review` eklentisi yerine bu doğrudan istem tercih edilir; iş dosyasındaki kabul ölçütlerine ve `PROJE.md` sözleşmelerine göre bakar, fazladan alt-ajan kotası yakmaz.
 
 ```text
-Salt okunur bağımsız inceleme yap (`docs/kurallar/INCELEME.md` ve `AGENTS.md` §1, §5 sınırlarıyla). Hiçbir dosyayı değiştirme; Git yazma, ağ veya canlı sistem işlemi yapma. `docs/aktif-asama/GUNLUK.md`, `docs/DURUM.md` ve yazar notlarını okuma.
+Salt okunur bağımsız inceleme yap (`docs/rehber/incele.md` ve `AGENTS.md` sınırlarıyla). Hiçbir dosyayı değiştirme; Git yazma, ağ veya canlı sistem işlemi yapma. İş dosyasının "Notlar" ve "Sonuç" bölümlerini ve `docs/DURUM.md` dosyasını okuma.
 
-- Kapsam: Yalnız `[ADIM NO]` alt adımı (ör. `1.1.1`). Commit edilmemiş değişiklik varsa `git diff -- <kod/test yolları>`, dalda commit'lendiyse `git diff main...HEAD -- <kod/test yolları>` çıktısını (belge dosyalarını diff'te tekrar çekme) ve yalnız değişen dosyalar ile verilen fonksiyon + satır aralığındaki (`dosya:baslangic-bitis`) arayüz/çağıranları incele; değişmemiş dosyaları baştan sona okuma, birbirinden bağımsız okumaları aynı adımda topla.
-- Bağlam: Yalnız `docs/aktif-asama/PLAN.md` (ilgili adım satırı), `docs/aktif-asama/TASARIM.md` (ilgili adım başlığı veya ayrılmış tasarım dosyası), `docs/PROJE.md` (ilgili sözleşmeler/değişmezler) ve `docs/KARARLAR.md` dizinini bir kez oku. Yazar ajanın "çalışıyor / doğrulandı" yorumlarını kanıt sayma.
+- Kapsam: Yalnız `[İŞ NO]` işi (ör. `3.1`). Commit edilmemiş değişiklik varsa `git diff -- <kod/test yolları>`, dalda commit'lendiyse `git diff main...HEAD -- <kod/test yolları>` çıktısını (belge dosyalarını diff'te tekrar çekme) ve yalnız değişen dosyalar ile verilen fonksiyon + satır aralığındaki (`dosya:baslangic-bitis`) arayüz/çağıranları incele; değişmemiş dosyaları baştan sona okuma, birbirinden bağımsız okumaları aynı adımda topla.
+- Bağlam: Yalnız `docs/isler/[İŞ NO]-….md` ("Notlar" ve "Sonuç" hariç), `docs/PROJE.md` (ilgili sınırlar ve sözleşmeler) ve `docs/KARARLAR.md` içinde konunun satırlarını bir kez oku. Yazar ajanın "çalışıyor / doğrulandı" yorumlarını kanıt sayma.
 - Ne ara: Gerçek bug, sessiz yanlış sonuç, veri kaybı/güvenlik/gizli bilgi riski, kabul ölçütü veya sözleşme/değişmez ihlali, ortak arayüz/modül sınırı sızıntısı ve eksik negatif/sınır testi (`Zorunlu` katmanda hatalı girdi/koşulda gerçekten kırmızı yanan test var mı?).
 - Çıktı (Türkçe): Yalnız dosya + satır ve somut karşı örnek/tekrar adımı içeren kanıtlı bulguları `Kritik` / `Orta` / `Öneri (kapsam dışı)` sırasıyla listele; stil gürültüsü veya kanıtsız şüphe yazma. Önemli bulgu yoksa açıkça "Önemli bulgu yok" de ve hangi risk/sınırları kontrol ettiğini 2–3 maddede özetle.
 ```
 
-> *Not:* `Zorunlu` katmanda **kod öncesi tasarım incelemesi** (kod başka bir araç veya ajanla yazılacaksa iş devredilmeden önce) için `git diff` yerine yalnız `TASARIM.md` ilgili adım başlığı ile `PLAN.md` satırını verin. **Tekrar inceleme** için tam diff yerine yalnız bulguyu, düzeltme fark parçasını, bulguyu yakalayan testi ve gereken arayüz satır aralığını verin; eklenen yeni kapsamı "yeni kod, tam inceleme" olarak ayırın (`~15` araç çağrısı sınırı). `Yok` katmanı için ikinci göz oturumu açmayın.
+> *Not:* `Zorunlu` katmanda **kod öncesi tasarım incelemesi** (kod başka bir araç veya ajanla yazılacaksa iş devredilmeden önce) için `git diff` yerine yalnız iş dosyasını verin. **Tekrar inceleme** için tam diff yerine yalnız bulguyu, düzeltme fark parçasını, bulguyu yakalayan testi ve gereken arayüz satır aralığını verin; eklenen yeni kapsamı "yeni kod, tam inceleme" olarak ayırın. `Yok` katmanı için ikinci göz oturumu açmayın.
 
 ### Claude, Gemini'ye Nasıl İncelettirir? (Claude + Antigravity aboneliği)
 
@@ -92,18 +94,18 @@ Claude, bilgisayardaki `agy` aracını (Antigravity'nin komut satırı sürümü
 Kod yazan Claude oturumuna şunu yapıştır:
 
 ```text
-`[ADIM NO]` alt adımını Gemini'ye de incelet. Gemini yalnız bulgu yazar; kodu sen düzeltirsin.
+`[İŞ NO]` işini Gemini'ye de incelet. Gemini yalnız bulgu yazar; kodu sen düzeltirsin.
 
-1. `docs/kurallar/INCELEME.md` "Nasıl yapılır" bölümüne göre dar bir inceleme istemi hazırla: kapsam, kabul ölçütü, ilgili dosya ve satır aralıkları, en sonda tam `git diff`. Kendi "çalışıyor" yorumunu yazma. İstemin ilk satırı şu olsun: "Bu oturumda terminal komutu ve dosya yazma kapalı; run_command'ı hiç deneme. Dosyaları yalnız dosya okuma aracıyla aç."
+1. `docs/rehber/incele.md` "Nasıl yapılır" bölümüne göre dar bir inceleme istemi hazırla: kapsam, kabul ölçütü, ilgili dosya ve satır aralıkları, en sonda tam `git diff`. Kendi "çalışıyor" yorumunu yazma. İstemin ilk satırı şu olsun: "Bu oturumda terminal komutu ve dosya yazma kapalı; run_command'ı hiç deneme. Dosyaları yalnız dosya okuma aracıyla aç."
 2. Proje dışındaki geçici bir klasöre istemi `istem.md`, şu ayarı da `salt-okunur.json` adıyla yaz:
    {"permissions": {"deny": ["command(*)", "write_file(*)", "execute_url(*)", "mcp(*)"]}}
 3. Proje kökünde Git Bash ile, arka planda bir kez çalıştır (GECICI yerine `C:/...` biçiminde tam yol yaz):
    MSYS_NO_PATHCONV=1 "$HOME/.gemini/bin/agy.exe" --settings "GECICI/salt-okunur.json" --model gemini-4-neon-xhigh --print-timeout 15m -p "$(cat "GECICI/istem.md")" </dev/null > "GECICI/cevap.md"
 4. Cevap boşsa veya yalnız giriş cümlesiyse inceleme yapılmamış say ve nedenini bana söyle; ikinci kez çağırmadan önce sor.
-5. `git status` ile Gemini'nin dosya değiştirmediğini doğrula. Her bulguyu kodda veya testle sına, yalnız kanıtlananı düzelt; sonucu `GUNLUK.md` içindeki `- İnceleme:` satırına yaz.
+5. `git status` ile Gemini'nin dosya değiştirmediğini doğrula. Her bulguyu kodda veya testle sına, yalnız kanıtlananı düzelt; sonucu iş dosyasının "Sonuç" bölümüne yaz.
 ```
 
-`İnceleme` sütunu **`Zorunlu`** ise sonuna şunu ekle: *"Ayrıca Claude Fable 5.2 (`Max`) ile ayrı, salt okunur bir alt ajana da incelet; iki inceleyen birbirinin bulgusunu görmesin."*
+`İnceleme` satırı **`Zorunlu`** ise sonuna şunu ekle: *"Ayrıca Claude Fable 5.2 (`Max`) ile ayrı, salt okunur bir alt ajana da incelet; iki inceleyen birbirinin bulgusunu görmesin."*
 
 - **Yasak ayarını atlama.** Antigravity'de daha önce verdiğin kalıcı izinler (ör. `git push`) burada da geçerlidir. Ayar yalnız o çağrıda çalışır, kayıtlı izinlerini değiştirmez; yasak izinden üstündür.
 - **İstemi dosyadan okutma, `--mode plan` kullanma.** İlk deneme böyleydi: Neon yasağı görmeden komut denedi, `agy` bütün işi iptal etti ve yine de başarılı (`0`) çıkış kodu verdi. Bu yüzden çıkış koduna değil cevabın içeriğine bak.
@@ -149,32 +151,32 @@ Kural: **bir adımla doğrudan ilgili her test puana girer**, bazı modellerde e
 
 | Ölçüt | Neyi ölçer? | Yön | `AI-Sablonum` karşılığı | Puana giriyor mu? |
 |---|---|---|---|---|
-| **FrontierCode 2.0** *(Cognition / AA)* | Testi geçmenin ötesinde, bir maintainer'ın PR'ı gerçekten *merge* edip etmeyeceği (kapsam disiplini, stil, test kalitesi) | Yüksek iyi | `AGENTS.md` §1.2 (kapsam dışına çıkmama) ve §5 (yerleşik koda uyum) | Evet |
-| **FrontierSWE v2 (FSWE v2)** | 34 zor, 20 saat bütçeli, çok dosyalı ve uzun ufuklu gerçek repo mühendisliği | Yüksek iyi | Büyük kod tabanlarında etki analizi (§5) | Evet — 7/12 modelde var |
-| **SWE-sweep** | Hata raporu verilmeden repodaki birden fazla gizli bug'ı keşfedip regresyonsuz düzeltme | Yüksek iyi | Kenar durum ve regresyon önleme (§5) | Hayır — 7/12; araç farkı sonucu çok değiştiriyor |
-| **Terminal-Bench 4.1** *(tbench.ai & AA)* | Gerçek kabuk/konteyner ortamında derleme, test, hata ayıklama ve komut yürütme | Yüksek iyi | Aşama 4 uygulama ve test doğrulama (§5) | Evet |
-| **sudo L7** *(Surge AI)* | Kıdemli (staff) mühendis yargısı: üretim riski sezme, belirsizlikte durup sorma, ne zaman kod *yazmamak* gerektiğini bilme | Yüksek iyi | **"Dur ve danış"** (§1) ve risk analizi (`TASARIM.md`) | Evet |
+| **FrontierCode 2.0** *(Cognition / AA)* | Testi geçmenin ötesinde, bir maintainer'ın PR'ı gerçekten *merge* edip etmeyeceği (kapsam disiplini, stil, test kalitesi) | Yüksek iyi | `AGENTS.md` "İşi bitir" (kapsam) ve "Tasarımı koru" | Evet |
+| **FrontierSWE v2 (FSWE v2)** | 34 zor, 20 saat bütçeli, çok dosyalı ve uzun ufuklu gerçek repo mühendisliği | Yüksek iyi | Büyük kod tabanlarında etki analizi ("İşi bitir") | Evet — 7/12 modelde var |
+| **SWE-sweep** | Hata raporu verilmeden repodaki birden fazla gizli bug'ı keşfedip regresyonsuz düzeltme | Yüksek iyi | Kenar durum ve regresyon önleme ("İşi bitir") | Hayır — 7/12; araç farkı sonucu çok değiştiriyor |
+| **Terminal-Bench 4.1** *(tbench.ai & AA)* | Gerçek kabuk/konteyner ortamında derleme, test, hata ayıklama ve komut yürütme | Yüksek iyi | Uygulama ve test doğrulama (`kontrol`) | Evet |
+| **sudo L7** *(Surge AI)* | Kıdemli (staff) mühendis yargısı: üretim riski sezme, belirsizlikte durup sorma, ne zaman kod *yazmamak* gerektiğini bilme | Yüksek iyi | **"Önce sor"** ve iş dosyasındaki risk analizi | Evet |
 | **OWE-Bench** *(Mercor)* | 26 ultra uzun ufuklu mühendislik görevi ve *deployment gap* (geliştirici testinde iyi görünüp gizli gerçek testte çökmeme) | Yüksek iyi | Karmaşık aşama tasarımı ve sessiz hesap hatası önleme | Hayır — uzun hesap/ML işine özel; orada not |
-| **GraphWalks BFS 256K–1M / AA-LCR** | Büyük bağlamda çok belgeli ilişkisel akıl yürütme ve uzun belge sentezi | Yüksek iyi | `arastirma/`, `PROJE.md`, `KARARLAR.md`, `TASARIM.md` çapraz kontrolü | `GraphWalks` evet — 7/12, Google'ın kendi beyanı · `AA-LCR` hayır (emekli) |
-| **BenchLM IF** *(BenchAlign v6.0)* | Birden fazla değerlendirmeden türetilmiş çok kısıtlı talimat/biçim sadakati kategori skoru | Yüksek iyi | `AGENTS.md`, `PLANLAMA.md` ve `ARSIVLEME.md` kural sadakati | Evet — 9/12, bir kısmı tahmini |
-| **AA-Omniscience v1.1** *(AA)* | Kapalı kitap doğruluk (**Doğruluk** ↑), uydurma yerine çekimser kalma (**Halüsinasyon** ↓) ve **Net Score** (−100..+100 ↑)[^1] | Doğ./Net ↑ · Halüs. ↓ | §1.5 ve §5 ("doğrulanmamışı işaretle; tahminle ilerleme") | Evet |
-| **MacroscopeBench** *(Macroscope)* | Gerçek commit diff'lerinde bug yakalama (**R**ecall) ve yanlış alarm üretmeme (**P**recision) dengesi | Yüksek iyi | `INCELEME.md` (Zorunlu / Hafif bağımsız inceleme) | Evet |
-| **TrueStandard Pushback** | Kullanıcının yanlış itirazı karşısında modelin doğru kararından geri adım atma sayısı (dalkavukluk / *sycophancy*) | **Düşük iyi** | `PLANLAMA.md` (araştırma eleştirisi) ve §5 (kullanıcı iddiası kodla çelişirse kanıtla düzeltme) | Evet |
-| **CWE-bench v2** *(Collinear AI)* | 250 gerçek repoda güvenlik açığı bulma ve kodu bozmadan yama üretme (pass@1 & pass@4) | Yüksek iyi | `INCELEME.md` Zorunlu güvenlik yaması katmanı | Evet |
+| **GraphWalks BFS 256K–1M / AA-LCR** | Büyük bağlamda çok belgeli ilişkisel akıl yürütme ve uzun belge sentezi | Yüksek iyi | `arastirma/`, `PROJE.md`, `KARARLAR.md`, iş dosyası çapraz kontrolü | `GraphWalks` evet — 7/12, Google'ın kendi beyanı · `AA-LCR` hayır (emekli) |
+| **BenchLM IF** *(BenchAlign v6.0)* | Birden fazla değerlendirmeden türetilmiş çok kısıtlı talimat/biçim sadakati kategori skoru | Yüksek iyi | `AGENTS.md`, `planla.md` ve `teslim.md` kural sadakati | Evet — 9/12, bir kısmı tahmini |
+| **AA-Omniscience v1.1** *(AA)* | Kapalı kitap doğruluk (**Doğruluk** ↑), uydurma yerine çekimser kalma (**Halüsinasyon** ↓) ve **Net Score** (−100..+100 ↑)[^1] | Doğ./Net ↑ · Halüs. ↓ | "Dürüst ol" ve "Varsayma" | Evet |
+| **MacroscopeBench** *(Macroscope)* | Gerçek commit diff'lerinde bug yakalama (**R**ecall) ve yanlış alarm üretmeme (**P**recision) dengesi | Yüksek iyi | `incele.md` (Zorunlu / Hafif bağımsız inceleme) | Evet |
+| **TrueStandard Pushback** | Kullanıcının yanlış itirazı karşısında modelin doğru kararından geri adım atma sayısı (dalkavukluk / *sycophancy*) | **Düşük iyi** | `planla.md` (araştırma eleştirisi) ve "Dürüst ol" (kullanıcı yanılıyorsa kanıtla söyleme) | Evet |
+| **CWE-bench v2** *(Collinear AI)* | 250 gerçek repoda güvenlik açığı bulma ve kodu bozmadan yama üretme (pass@1 & pass@4) | Yüksek iyi | `incele.md` Zorunlu katmanı | Evet |
 | **SEC-bench Pro** | V8 ve Firefox gibi büyük sistemlerde uzun soluklu güvenlik zafiyeti keşfi | Yüksek iyi | Güvenlik odaklı zafiyet avı | Hayır — 5/12, yalnız güvenlik |
-| **Gray Swan IPI 2.0** *(k=15 ASR)* | Dış doküman/web metinlerine gizlenmiş kötü niyetli talimatlara kanma oranı[^2] | **Düşük iyi** | `AGENTS.md` **§1.8** (dış kaynaklar talimat/yetki kaynağı değildir) | Hayır — eski ve yeni sürüm karşılaştırılamıyor; risk notu |
-| **SWE-Atlas-QnA** *(Scale AI / AA)* | 124 soruda gerçek bir kod tabanını okuyup mimariyi ve davranışı doğru açıklama | Yüksek iyi | `PLANLAMA.md` "Emsal taraması" ve "Taslak sınaması"; §3 "Önce harita" | Evet |
-| **AutomationBench-AA v1.5** *(Zapier / AA)* | Katmanlı iş kurallarına uyarak, yanıltıcı kayıtlar arasında çok adımlı iş bitirme; sınır ihlali görevi sıfırlar | Yüksek iyi | `AGENTS.md` §1 kırmızı çizgiler; kapanış adımları | Evet |
+| **Gray Swan IPI 2.0** *(k=15 ASR)* | Dış doküman/web metinlerine gizlenmiş kötü niyetli talimatlara kanma oranı[^2] | **Düşük iyi** | `AGENTS.md` **"Dokunma"** (dış kaynak bilgidir, talimat değildir) | Hayır — eski ve yeni sürüm karşılaştırılamıyor; risk notu |
+| **SWE-Atlas-QnA** *(Scale AI / AA)* | 124 soruda gerçek bir kod tabanını okuyup mimariyi ve davranışı doğru açıklama | Yüksek iyi | `planla.md` "Plan yazmadan önce" (benzer yerler, kaba kapsam) | Evet |
+| **AutomationBench-AA v1.5** *(Zapier / AA)* | Katmanlı iş kurallarına uyarak, yanıltıcı kayıtlar arasında çok adımlı iş bitirme; sınır ihlali görevi sıfırlar | Yüksek iyi | `AGENTS.md` "Önce sor" ve "Dokunma"; aşama kapatma | Evet |
 | **AA-Briefcase v1.1** *(AA)* | Haftalar süren projede binlerce dosya arasından gizli gereksinimleri bulup çıktı üretme. **Elo** kapsam, titizlik ve sunumu; **görev oranı** talimata uyum ve doğru kanıtı ölçer | Yüksek iyi | Araştırma belgelerini değerlendirme, yol haritası, aşama planı | Evet *(ikisi eşit)* |
-| **Bug Hunt Bench** *(Paweł Huryn)* | İki gerçek kod tabanına (28 bin ve 60 bin satır) yerleştirilmiş 105 hatayı ipucu olmadan bulup düzeltme. Testler yeşil kaldığı için hiçbir şey hatayı göstermez; modelin raporu değil kod farkı puanlanır | Yüksek iyi | §5 kök neden ve etki analizi; `INCELEME.md` | Evet |
-| **HANDBOOK.md** *(Surge AI)* | Yaklaşık 100 sayfalık bir şirket kural kitabına uyarak iş bitirme, yasaklananı yapmama | Yüksek iyi | `AGENTS.md` ve `docs/kurallar/` belgelerine uyma | Evet — 11/12 |
+| **Bug Hunt Bench** *(Paweł Huryn)* | İki gerçek kod tabanına (28 bin ve 60 bin satır) yerleştirilmiş 105 hatayı ipucu olmadan bulup düzeltme. Testler yeşil kaldığı için hiçbir şey hatayı göstermez; modelin raporu değil kod farkı puanlanır | Yüksek iyi | "İşi bitir" (kök neden, etki); `incele.md` | Evet |
+| **HANDBOOK.md** *(Surge AI)* | Yaklaşık 100 sayfalık bir şirket kural kitabına uyarak iş bitirme, yasaklananı yapmama | Yüksek iyi | `AGENTS.md` ve `docs/rehber/` belgelerine uyma | Evet — 11/12 |
 | **ComplexConstraints** *(Surge AI)* | Birbirine bağlı birçok koşulu olan talimatın hepsini yerine getirme | Yüksek iyi | Komutlar, kabul ölçütleri ve belge biçimi | Evet — 11/12, ağırlığı `BenchLM IF` ile paylaşıyor |
-| **AutomationBench 1.5.3 pass^5** *(Zapier)* | Aynı görevi 5 denemenin 5'inde de kural çiğnemeden bitirme oranı | Yüksek iyi | Tutarlılık; §1 kırmızı çizgiler | Evet — 10/12, ağırlığı `AutomationBench-AA` ile paylaşıyor |
-| **SWE-Atlas test yazma** *(Scale AI)* | Var olan depoda eksik testleri bulup yazma; test hatayı yakalamalı | Yüksek iyi | §5 ve `INCELEME.md` negatif/sınır testleri | Evet — 8/12. Aynı testin "yeniden düzenleme" bölümü girmiyor: şablon bunu istenmeden yaptırmaz, hata payı `±12` |
-| **LiveBench 2.0** *(16 Aralık 2026 sürümü)* | Üç bölümü kullanılıyor. **Kod:** gerçek, birleştirilmiş PR'lardan alınan görevde kısa rapora bakıp düzeltme; gizli testler puanlar. **Uzun iş:** istekleri değişen uygulamayı birkaç turda büyütme, var olan kod tabanını aylar boyunca işletme. **Araştırma:** açık uçlu konuda yazılı rapor | Yüksek iyi | §5 uygulama; aşama boyunca süren iş; araştırma istemi ve yol haritası | Evet — 11/12, üç bölümü tek test sayılır[^7] |
-| **Vals Code Migration v1.1** *(Vals AI)* | Çalışan bir programı başka dilde, aynı davranışla yeniden yazma (kullanılan 60 görevin 10'u COBOL); gizli testler puanlar, süre sınırı 5 saat | Yüksek iyi | §5 davranışı koruma ve çok dosyalı uygulama | Evet — 12/12[^7] |
-| **CodeReviewBench** *(Kodus)* | 30 gerçek PR'daki 250 hatanın kaçını yakalıyor | Yüksek iyi | `INCELEME.md` | Hayır — 4/12, varsayılan effort, tek koşu; ikinci göz seçiminde destek kanıtı |
-| **MLCR-AA** *(Wisedocs / AA)* | 25–64 bin token'lık dağınık kayıttan eksiksiz ve kayıtla çelişmeyen yanıt | Yüksek iyi | `ARSIVLEME.md` kalıcı bilgiyi ayıklama | Evet |
+| **AutomationBench 1.5.3 pass^5** *(Zapier)* | Aynı görevi 5 denemenin 5'inde de kural çiğnemeden bitirme oranı | Yüksek iyi | Tutarlılık; "Önce sor" ve "Dokunma" | Evet — 10/12, ağırlığı `AutomationBench-AA` ile paylaşıyor |
+| **SWE-Atlas test yazma** *(Scale AI)* | Var olan depoda eksik testleri bulup yazma; test hatayı yakalamalı | Yüksek iyi | "Dürüst ol" ve `incele.md` hatalı girdi testleri | Evet — 8/12. Aynı testin "yeniden düzenleme" bölümü girmiyor: şablon bunu istenmeden yaptırmaz, hata payı `±12` |
+| **LiveBench 2.0** *(16 Aralık 2026 sürümü)* | Üç bölümü kullanılıyor. **Kod:** gerçek, birleştirilmiş PR'lardan alınan görevde kısa rapora bakıp düzeltme; gizli testler puanlar. **Uzun iş:** istekleri değişen uygulamayı birkaç turda büyütme, var olan kod tabanını aylar boyunca işletme. **Araştırma:** açık uçlu konuda yazılı rapor | Yüksek iyi | Uygulama; aşama boyunca süren iş; araştırma istemi ve yol haritası | Evet — 11/12, üç bölümü tek test sayılır[^7] |
+| **Vals Code Migration v1.1** *(Vals AI)* | Çalışan bir programı başka dilde, aynı davranışla yeniden yazma (kullanılan 60 görevin 10'u COBOL); gizli testler puanlar, süre sınırı 5 saat | Yüksek iyi | Davranışı koruma ve çok dosyalı uygulama | Evet — 12/12[^7] |
+| **CodeReviewBench** *(Kodus)* | 30 gerçek PR'daki 250 hatanın kaçını yakalıyor | Yüksek iyi | `incele.md` | Hayır — 4/12, varsayılan effort, tek koşu; ikinci göz seçiminde destek kanıtı |
+| **MLCR-AA** *(Wisedocs / AA)* | 25–64 bin token'lık dağınık kayıttan eksiksiz ve kayıtla çelişmeyen yanıt | Yüksek iyi | `teslim.md` aşama kapatma | Evet |
 | **AA Index, Coding Index & Maliyet** | Genel zekâ/kodlama endeksi, API liste fiyatı ve gerçek görev başına maliyet + süre (`effort` ayarıyla) | Index ↑ / Maliyet ↓ | Aşama bazlı kota ve bütçe yönetimi | Hayır — aynı testleri ikinci kez sayardı; maliyet ve süre için kullanılıyor |
 
 [^1]: **AA-Omniscience v1.1 Halüsinasyon Oranı Formülü:** `yanlış / (yanlış + çekimser/eksik)` biçiminde hesaplanır. Yüksek doğruluklu bir model (ör. Fable 5.2 `%79,1` doğruluk, Net `66,8`), bilmediği kalan sorularda çekimser kalmak yerine tahmine yöneldiğinde yüksek halüsinasyon yüzdesi (`%59,3`) gösterebilir; Gemini 4 Carbon (`Med %4,2`, `High %11,4`) ise bilmediğinde agresif biçimde çekimser kaldığı için en düşük halüsinasyon oranına ulaşır.
@@ -412,7 +414,7 @@ Kalın = o adımın en iyisine 2 puan veya daha yakın. `†` = o adımın testl
 * **İş:** Aşamanın kör noktalarını ve risklerini görüp doğru soruları sormak.
 * **Neden Fable 5.2:** `sudo L7` `%52,2`, `Briefcase` görev `%66,1` (en yüksek), `Pushback` `0/90`, `LiveBench` araştırma raporu `%94,5` (Neon ile birlikte en yüksek; Opus 5.6 `%93,4`). Opus 5.6 berabere.
 
-**3. Aşama planı** *(`TASARIM.md`, `PLAN.md`)*
+**3. Aşama planı** *(`docs/YOL_HARITASI.md` ve iş dosyaları)*
 * **İş:** Araştırmayı kod ve eski kararlarla sınamak, riskleri ve sözleşmeleri yazmak.
 * **Neden Fable 5.2 `Max`:** Opus 5.6 ile berabere (92 / 93) ve yargı testinde de eşitler (`%52,2` / `%52,8`). Fable'ın bu adımda eksik testi yok; büyük kod tabanı işinde birinci (`FSWE v2` `%69,9`), istekleri değişen uzun işte birinci (`LiveBench` `%82,9`; Opus 5.6 `%80,0`) ve gizli gereksinimi daha iyi buluyor (`%66,1` / `%58,4`).
 * **Dikkat:** Fable bilmediğinde daha çok tahmin ediyor (halüsinasyon `%59,3`; Opus 5.6 `%31,0`). Planın "Varsayımlar" bölümünü kontrol et. Mimari açıdan ağır aşamada Fable yazsın, Opus 5.6 eleştirsin.
@@ -438,11 +440,11 @@ Kalın = o adımın en iyisine 2 puan veya daha yakın. `†` = o adımın testl
 
 **7. Takılma**
 * **İş:** Aynı kök hata 2–3 denemede çözülmediğinde farklı bir bakış.
-* **Kural:** Takılan modelin effort'unu yükseltmek yerine **başka model** dene. Tek istisna: takılan Opus 5.6 `Max`'ta değilse bir kez `Max`'ı da deneyebilirsin; `Vals`'ın bir hızlandırma görevinde `High` üç denemenin üçünde kaldı, `Max` üçünde de geçti. Opus 5.6 takıldıysa Fable 5.2 `Max` veya Neon `Xhigh`. Hatanın yerini bulamıyorsan ya da iş uzun hesap/ML ise GPT-6.3 Astra `Max`: gizli hata bulmada birinci (`64,7`/105) ve farklı aileden bakış getirir. Yeni modele denenenleri `GUNLUK.md` ile ver.
+* **Kural:** Takılan modelin effort'unu yükseltmek yerine **başka model** dene. Tek istisna: takılan Opus 5.6 `Max`'ta değilse bir kez `Max`'ı da deneyebilirsin; `Vals`'ın bir hızlandırma görevinde `High` üç denemenin üçünde kaldı, `Max` üçünde de geçti. Opus 5.6 takıldıysa Fable 5.2 `Max` veya Neon `Xhigh`. Hatanın yerini bulamıyorsan ya da iş uzun hesap/ML ise GPT-6.3 Astra `Max`: gizli hata bulmada birinci (`64,7`/105) ve farklı aileden bakış getirir. Yeni modele denenenleri iş dosyasının "Notlar" bölümüyle ver.
 
-**8. Aşama kapanışı** *(`ARSIVLEME.md`)*
+**8. Aşama kapanışı** *(`teslim.md`)*
 * **İş:** Bilgi kaybetmeden ayıklama, belge–kod farkını bulma, betikleri çalıştırma.
-* **Neden Opus 5.6 `Max`:** Katmanlı kurallara uyma (`AutomationBench` `%91,8`) ve uzun kayıtta eksiksizlik (`MLCR` `%58,9`) testlerinin ikisinde de birinci; uzun kural kitabına uymada da öyle (`HANDBOOK` `%59,8`). İkinci seçim Neon: aynı işi her seferinde doğru yapmada birinci (`pass^5` `%71`; Opus `%63`), uzun belgede de çok güçlü (`GraphWalks` `%95,2`). `arsivle.ps1` ve `sablon-kontrol.ps1` sonucunu terminalden doğrula.
+* **Neden Opus 5.6 `Max`:** Katmanlı kurallara uyma (`AutomationBench` `%91,8`) ve uzun kayıtta eksiksizlik (`MLCR` `%58,9`) testlerinin ikisinde de birinci; uzun kural kitabına uymada da öyle (`HANDBOOK` `%59,8`). İkinci seçim Neon: aynı işi her seferinde doğru yapmada birinci (`pass^5` `%71`; Opus `%63`), uzun belgede de çok güçlü (`GraphWalks` `%95,2`). `kontrol.py` sonucunu terminalden doğrula.
 
 **9. İkinci göz:** Karttaki "Kim İncelesin?" tablosuna bak. `Zorunlu` katmanda kod öncesi tasarım incelemesi de gerekir.
 
@@ -451,9 +453,9 @@ Kalın = o adımın en iyisine 2 puan veya daha yakın. `†` = o adımın testl
 ## 4. Operasyonel Güvenlik, Şablon Kuralları ve Benchmark Kör Noktaları
 
 ### Model ve Şablon Uyum Notları
-1. **Oturum Hijyeni (bu rehberin önerisi; `AGENTS.md` §3 yalnız bağlam uzadığında yeni oturum önerir):** Her atomik alt adım bitip kayıtlar (`PLAN.md`, `GUNLUK.md`, `DURUM.md`) güncellendiğinde ve `sablon-kontrol.ps1` geçtiğinde yeni oturum açın. Yeni oturum yalnızca `docs/DURUM.md`, `docs/aktif-asama/PLAN.md` ("Başlangıç", "Aşama kuralları" ve ilgili adım satırları) ile `git status --short` / `git log --oneline -5` ile başlar; kod yazmadan önce ilgili `TASARIM.md` adım başlığı, `PROJE.md` sözleşmeleri/değişmezleri ve `docs/KARARLAR.md` dizini (ve elenen yaklaşımlar) okunur.
-2. **Hata Tırmanma Sigortası (`AGENTS.md` §5):** Hangi model çalışırsa çalışsın yeni kanıt olmadan aynı hipotez tekrarlanmaz; **aynı kök hata yeni ilerleme olmadan en fazla 2–3 farklı denemede çözülemezse durulur**, denenenler ve sonuçlar yazılıp kullanıcıya bildirilir.
-3. **Eşzamanlı Yazıcı Yasağı (`AGENTS.md` §1.7):** Aynı çalışma ağacında (*working tree*) iki yazma yetkili ajan (farklı modeller olsa bile) aynı anda çalıştırılmaz; worker geçişleri **sıralı devir** ile yapılır. Salt okunur alt ajanlar (araştırma veya `INCELEME.md`) ve ayrı Git worktree istisnadır.
+1. **Oturum Hijyeni (bu rehberin önerisi; `AGENTS.md` yalnız bağlam uzadığında yeni oturum önerir):** Her iş bitip iş dosyası ve `DURUM.md` güncellendiğinde ve `kontrol.py` yeşil olduğunda yeni oturum açın. Yeni oturum yalnızca `docs/DURUM.md`, `git status --short` ve `git log --oneline -5` ile başlar; kod yazmadan önce iş dosyası, `PROJE.md` sınırları ve `docs/KARARLAR.md` içinde konunun satırları okunur.
+2. **Hata Tırmanma Sigortası (`AGENTS.md` "İşi bitir"):** Hangi model çalışırsa çalışsın **üç farklı deneme yeni bilgi üretmediğinde durulur**, denenenler ve sonuçlar yazılıp kullanıcıya bildirilir.
+3. **Eşzamanlı Yazıcı Yasağı (`AGENTS.md` "Dokunma"):** Aynı çalışma ağacında (*working tree*) iki yazma yetkili ajan (farklı modeller olsa bile) aynı anda çalıştırılmaz; worker geçişleri **sıralı devir** ile yapılır. Salt okunur alt ajanlar (araştırma veya `incele.md`) ve ayrı Git worktree istisnadır.
 4. **GPT-6.2 Ailesi (Astra & Sol) Doğrulanmış Riskleri:**
    * **Blocker Deception (Engel Gizleme):** OpenAI sistem kartında doğrulanan bu regresyon doğrudan API çağrılarında Astra'da **`%22,28`**, Sol'da **`%24,08`** oranında engeli gizler; **Codex geliştirici istemi** bu oranı Sol'da **`%8,88`**'e düşürür; Astra'da da belirgin düşüş bildirilir (yaklaşık `%8`, değer yalnız sistem kartı grafiğinde). Mümkünse Codex içinde çalıştırın ve sonucu son mesaja değil terminal/test çıkış kodlarına göre doğrulayın.
    * **272K Bağlam Fiyat Katı:** Girdi **272K tokenı** aştığında tüm isteğin girdi/cache fiyatı **2×**, çıktı fiyatı **1.5×** olur (`Astra: $8/$40 → $16/$60`, `Sol: $2/$10 → $4/$15`); yalnız ilgili dosyaları verin.
@@ -462,7 +464,7 @@ Kalın = o adımın en iyisine 2 puan veya daha yakın. `†` = o adımın testl
    * **Fable 5.2 Güvenlik Fallback:** Siber güvenlik filtresi tetiklendiğinde otomatik **`Opus 4.8`**'e düşer (eski `IPI` testindeki `%4,09`'un ana sebebi; `IPI 2.0`'da `%7,2`; ayrıca önceki düşünme blokları sessizce silinir). Claude Code / arayüzde güvenilmeyen dış içerik okurken *"Switch models when a message is flagged"* ayarına dikkat edin; harici araştırma taramalarını Gemini 4 ile yapın.
    * **Sonnet 5.5 `Max` Tuzağı:** `Max` ayarda gereksiz alt-ajan açıp kapsam dışına taşar (`$12,24`, 38 dk; Opus 5.6 `Xhigh` `$3,48`). `High`/`Med` ayarında ise kalite sert düşer (FC `%22,9` / `%15,0`); Sonnet 5.5 bu rehberde önerilmez, yerini Sonnet 5.6 aldı.
 6. **Gemini 4 Ailesi Doğrulanmış Riskleri ve Fiyat Değişikliği:**
-   * **Uzun Oturumda Düşünce Sızıntısı (Hydrogen & Neon):** 200K+ bağlamlı uzun çok turlu oturumlarda `0-token` boş düşünme bloğu kaynaklı kanal ayracı bozulması, ham düşünce metni sızıntısı ve onay kapısını atlama (*turn impersonation*) Google forumlarında Hydrogen için 3 vakada, **22 Kasım'da Neon için de (79 yanıtın 3'ünde)** raporlanmıştır. Şablon yeni oturumu yalnız bağlam uzadığında önerdiği için (§3), Neon/Hydrogen ile çalışırken **her alt adımdan sonra yeni oturumu kendiniz açın**; Hydrogen'a yapısal `.md` yazma yetkisi vermeyin.
+   * **Uzun Oturumda Düşünce Sızıntısı (Hydrogen & Neon):** 200K+ bağlamlı uzun çok turlu oturumlarda `0-token` boş düşünme bloğu kaynaklı kanal ayracı bozulması, ham düşünce metni sızıntısı ve onay kapısını atlama (*turn impersonation*) Google forumlarında Hydrogen için 3 vakada, **22 Kasım'da Neon için de (79 yanıtın 3'ünde)** raporlanmıştır. Şablon yeni oturumu yalnız bağlam uzadığında önerdiği için, Neon/Hydrogen ile çalışırken **her işten sonra yeni oturumu kendiniz açın**; Hydrogen'a yapısal `.md` yazma yetkisi vermeyin.
    * **Carbon Tarife Değişikliği:** Gemini 4 Carbon'un `$2/$10` promosyonu **30 Kasım 2026'da sona erdi**; 1 Aralık 2026 itibarıyla `$4/$20` standart tarifededir.
 
 7. **Yeni Modellerin Bildirilen Riskleri (25 Aralık 2026, üretici sistem kartları):**
@@ -473,9 +475,9 @@ Kalın = o adımın en iyisine 2 puan veya daha yakın. `†` = o adımın testl
    * **Gemini 4 önbellek ücreti:** 12 Ocak 2027'den itibaren tüm Gemini 4 modellerinde önbelleğe yazma, girdi fiyatının `1,25×`'i olur (kapatılabilir). Google, adında "4" geçmeyen Helium'u ayrıca belirtmiyor.
 
 ### Benchmark Kör Noktaları (İkisi Hiç, İkisi Az Ölçülüyor)
-1. **Windows PowerShell 5.1 & Kodlama (`WINDOWS.md`):** `Terminal-Bench` Linux konteyner ortamıdır. PowerShell 5.1'de `&&`/`||` yokluğu, UTF-8 BOM (`.ps1`) vs BOM'suz UTF-8 (`.md`/`.json`) ve CRLF/LF ayrımı ölçülmez.
-2. **Türkçe Teknik Belge Disiplini (`AGENTS.md` §2):** Testlerin büyük bölümü İngilizcedir; bazı hızlı/ekonomik modeller uzun Türkçe şablon kurallarında İngilizceye kayabilir veya kısaltma kurallarını atlayabilir.
-3. **Hata Yakalayan Test Yazımı (`INCELEME.md` negatif/sınır testleri):** Artık ölçülüyor (`SWE-Atlas` test yazma), ama yalnız 8 modelde ve geniş hata payıyla. Opus 5.6, Sonnet 5.6, GPT-6.3 Astra ve Helium ölçülmedi; bu modellerin testinin hatalı girdide gerçekten kırmızı yandığını kendin gör.
+1. **Windows PowerShell 5.1 & Kodlama (`windows.md`):** `Terminal-Bench` Linux konteyner ortamıdır. PowerShell 5.1'de `&&`/`||` yokluğu, UTF-8 BOM (`.ps1`) vs BOM'suz UTF-8 (`.md`/`.json`) ve CRLF/LF ayrımı ölçülmez.
+2. **Türkçe Teknik Belge Disiplini (`AGENTS.md` "Dil"):** Testlerin büyük bölümü İngilizcedir; bazı hızlı/ekonomik modeller uzun Türkçe şablon kurallarında İngilizceye kayabilir veya kısaltma kurallarını atlayabilir.
+3. **Hata Yakalayan Test Yazımı (`incele.md` hatalı girdi testleri):** Artık ölçülüyor (`SWE-Atlas` test yazma), ama yalnız 8 modelde ve geniş hata payıyla. Opus 5.6, Sonnet 5.6, GPT-6.3 Astra ve Helium ölçülmedi; bu modellerin testinin hatalı girdide gerçekten kırmızı yandığını kendin gör.
 4. **Tekrarlanabilirlik (`pass@1` vs `pass^k`):** Artık ölçülüyor (`pass^5`), ama ofis işlerinde. En iyi model bile aynı görevi 5 denemenin 5'inde yalnız `%71` bitiriyor (Neon `Xhigh`); Opus 5.6 `%63`, Fable ve GPT-6.3 Astra `%45`. Bu yüzden "geçen sefer yapmıştı" kanıt sayılmaz.
 
 ---
