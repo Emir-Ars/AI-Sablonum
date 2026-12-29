@@ -7,3 +7,6 @@ GOREV_*.md
 
 # Şablon geliştirilirken saklanan yerel belgeler
 /yerel-yedek/
+
+# Python testlerinin önbelleği
+__pycache__/

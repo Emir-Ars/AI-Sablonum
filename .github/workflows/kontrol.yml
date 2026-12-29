@@ -1,0 +1,35 @@
+name: kontrol
+
+on:
+  push:
+    paths:
+      - 'sablon/docs/rehber/kontrol.py'
+      - 'sablon/kontrol.json'
+      - 'tests/test_kontrol.py'
+      - '.github/workflows/kontrol.yml'
+  pull_request:
+    paths:
+      - 'sablon/docs/rehber/kontrol.py'
+      - 'sablon/kontrol.json'
+      - 'tests/test_kontrol.py'
+      - '.github/workflows/kontrol.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.14']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Kontrol betiğinin testleri
+        run: python -m unittest discover -s tests -p "test_*.py" -v
