@@ -60,7 +60,7 @@ class Project(unittest.TestCase):
 
     def commit(self, message):
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", message)
+        self.git("commit", "-q", "--allow-empty", "-m", message)
 
     def configure(self, **fields):
         self.write("kontrol.json", json.dumps(fields, ensure_ascii=False))
@@ -142,6 +142,33 @@ class Settings(Project):
         self.commit("tırnak içindeki işaretler komutu bölmez")
         self.expect(0)
 
+    def test_line_breaks_in_a_command_are_refused(self):
+        for key in ("run", "runWindows"):
+            for ending in ("\n", "\r", "\r\n"):
+                with self.subTest(key=key, ending=ending):
+                    self.configure(commands=[{"name": "testler", "run": "pytest", key: f"pytest{ending}true"}])
+                    self.expect(2, "satır sonu", "başarısızlığı gizleyebilir")
+
+    def test_failure_hidden_inside_a_subshell_or_quotes_is_refused(self):
+        cases = {
+            "run": ['sh -c "pytest || true"', "bash -lc 'pytest; true'", '/bin/bash -o pipefail -c "pytest | tail -5"', 'docker compose exec web sh -c "pytest & wait"',
+                    'sh -c "ruff check --exit-zero"', 'cmd /c "pytest & exit 0"', 'cmd.exe /s /c"pytest || ver"', 'powershell -c "pytest; exit 0"',
+                    'pwsh -NoProfile -Command "pytest; exit 0"', 'powershell "pytest; exit 0"', 'ruff check "--exit-zero"', 'pytest \\" || true \\"'],
+            "runWindows": ["pytest 'a & exit 0 & rem '"],  # cmd.exe tek tırnağı tırnak saymaz.
+        }
+        for key, lines in cases.items():
+            for line in lines:
+                with self.subTest(line):
+                    self.configure(commands=[{"name": "testler", "run": "pytest", key: line}])
+                    self.expect(2, "başarısızlığı gizleyebilir")
+
+    def test_harmless_quotes_and_subshells_are_accepted(self):
+        lines = ['{python} -c "import os; print(1 | 2)"', 'sh -c "cd web && npm test"', 'powershell -File test.ps1 -Filter "a|b"', 'pytest tests/sh -k "a|b"']
+        for line in lines:
+            with self.subTest(line):
+                self.configure(commands=[{"name": "testler", "run": line}])
+                self.expect(1, "kontrol ayarı", args=["--fark"])  # Komut kabul edildi, yalnız ayar değişikliği bulundu.
+
     def test_settings_are_found_from_a_subfolder(self):
         self.expect(0, "YEŞİL", cwd=self.root / "tests")
 
@@ -177,6 +204,33 @@ class Commands(Project):
             with self.subTest(text):
                 self.write("kos.py", f"print({text!r})\n")
                 self.expect(1, "hiç test koşmadı")
+
+    def test_empty_runs_of_other_test_tools_are_red(self):
+        empty = {
+            "cargo": "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+            "go, test dosyası yok": "?   \texample.com/a\t[no test files]",
+            "go, süzgeç boş": "testing: warning: no tests to run\nPASS\nok  \texample.com/a\t0.002s [no tests to run]",
+            "pester": "Tests completed in 57ms\nTests Passed: 0, Failed: 0, Skipped: 0 NotRun: 0",
+            "vitest": "No test files found, exiting with code 0",
+        }
+        for tool, text in empty.items():
+            with self.subTest(tool):
+                self.write("kos.py", f"print({text!r})\n")
+                self.expect(1, "hiç test koşmadı")
+
+    def test_empty_parts_of_a_real_run_are_fine(self):
+        real = {
+            "cargo": "test result: ok. 12 passed; 0 failed; 0 ignored\n" + "x" * 70_000 + "\n   Doc-tests a\ntest result: ok. 0 passed; 0 failed; 0 ignored",
+            "go": "?   \texample.com/a\t[no test files]\nok  \texample.com/b\t0.013s\nok  \texample.com/c\t0.002s [no tests to run]",
+            "go, önbellek": "?   \texample.com/a\t[no test files]\nok  \texample.com/b\t(cached)",
+            "pester": "Tests Passed: 0, Failed: 0, Skipped: 0 NotRun: 0\nTests Passed: 10, Failed: 0, Skipped: 0 NotRun: 0",
+            "unittest": "Ran 0 tests in 0.0s\nRan 10 tests in 0.1s",
+        }
+        for tool, text in real.items():
+            with self.subTest(tool):
+                self.write("kos.py", f"print({text!r})\n")
+                out = self.expect(0, "GEÇTİ testler")
+                self.assertNotRegex(out, r"GEÇTİ .* (?:0 passed|Ran 0)")
 
     def test_timeout_stops_the_whole_process_tree(self):
         self.write("cocuk.py", "import time, pathlib\ntime.sleep(4)\npathlib.Path('yasiyor.txt').write_text('x')\n")
@@ -232,6 +286,35 @@ class Freshness(Project):
         self.expect(0)
         self.write("app.py", "def topla(a, b):\r\n    return a + b\r\n")
         self.fresh(0)
+
+    def test_limited_file_growing_after_green_is_stale(self):
+        self.write("AGENTS.md", "kural\n")
+        self.configure(commands=[{"name": "testler", "run": "{python} kos.py"}], fileLimits={"AGENTS.md": {"maxLines": 5}})
+        self.commit("sınır")
+        self.expect(0)
+        self.fresh(0)
+        self.write("AGENTS.md", "kural\n" * 6)
+        self.fresh(1, "değişti")
+        self.expect(1, "AGENTS.md: 6 satır, sınır 5")
+
+    def test_deleted_reason_after_green_is_stale(self):
+        self.write("app.py", "import os  # noqa: F401\n")
+        found = re.search(r"F-[0-9a-f]{8}", self.expect(1, args=["--fark"])).group()
+        for path in ("docs/isler/is.md", "docs/kontrol-aciklama.md"):
+            with self.subTest(path):
+                self.write(path, f"{found}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
+                self.expect(0)
+                self.fresh(0)
+                (self.root / path).unlink()
+                self.fresh(1, "değişti")
+
+    def test_secret_added_to_an_ignored_document_is_stale(self):
+        self.write("README.md", "belge\n")
+        self.expect(0)
+        self.write("README.md", "belge, düzeltildi\n")
+        self.fresh(0)
+        self.write("README.md", "AKIA" + "ABCDEFGHIJKLMNOP\n")
+        self.fresh(1, "değişti")
 
     def test_hand_picked_base_does_not_count_as_fresh(self):
         self.expect(0, args=["--temel", "HEAD"])
@@ -295,6 +378,24 @@ class Tests(Project):
         self.write("tests/test_app.py", PY_TESTS.replace("        self.assertEqual(2 + 2, 4)\n", ""))
         self.expect_finding("test kaybı", "1 doğrulama eksildi")
 
+    def test_assertion_hidden_in_a_string_is_lost(self):
+        for quotes in ('"""', "'''"):
+            with self.subTest(quotes):
+                self.write("tests/test_a.py", "def test_a():\n    x = 1\n    assert x == 2\n")
+                self.commit("doğrulama var " + quotes)
+                self.write("tests/test_a.py", f"def test_a():\n    {quotes}\n    assert x == 2\n    {quotes}\n    x = 1\n")
+                self.expect_finding("test kaybı", "tests/test_a.py", "1 doğrulama eksildi")
+
+    def test_assertion_count_survives_a_file_python_cannot_parse(self):
+        self.write("tests/test_a.py", "def test_a(:\n    assert f() == 1\n    assert f() == 2\n")
+        self.commit("bozuk")
+        self.write("tests/test_a.py", 'def test_a(:\n    """\n    assert f() == 1\n    """\n    # assert f() == 2\n')
+        self.expect_finding("test kaybı", "2 doğrulama eksildi")
+
+    def test_reformatted_assertion_is_not_a_change(self):
+        self.write("tests/test_app.py", PY_TESTS.replace("self.assertEqual(2 + 2, 4)", "self.assertEqual(\n            2 + 2, 4,\n        )  # aynı"))
+        self.assertNotIn("beklenti neden değişti", self.expect_clean())
+
     def test_edited_assertion_is_a_note_for_the_reviewer(self):
         self.write("tests/test_app.py", PY_TESTS.replace("2 + 2, 4", "2 + 3, 5"))
         self.assertIn("beklenti neden değişti bak: tests/test_app.py", self.expect_clean())
@@ -333,16 +434,23 @@ class Tests(Project):
     def test_skipped_and_always_passing_tests(self):
         cases = {
             "tests/test_a.py": ["def test_x():\n    @pytest.mark.skip\n    def test_y(): f()", "@pytest.mark.skip(reason='x')", "@pytest.mark.skipif(True, reason='x')", "@pytest.mark.xfail",
-                                "@unittest.skip('x')", "    pytest.skip('x')", "    self.skipTest('x')", "    assert True", "    self.assertTrue(True)"],
+                                "@unittest.skip('x')", "    pytest.skip('x')", "    self.skipTest('x')", "    assert True", "    self.assertTrue(True)", "pytestmark = pytest.mark.skip", "pytestmark = [\n    pytest.mark.skip(reason=\"x\"),\n]",
+                                "pytestmark = [\n    pytest.mark.skipif(True, reason=\"x\"),\n]", "pytest.param(1, marks=pytest.mark.xfail)"],
             "tests/conftest.py": ["collect_ignore = ['test_a.py']", "def pytest_collection_modifyitems(items): items.clear()", "os._exit(0)"],
             "src/a.test.ts": ["it.skip('x', () => {})", "describe.only('x', () => {})", "test.todo('x')", "xit('x', () => {})", "expect(true).toBe(true)"],
             "src/ATest.java": ["@Disabled", "@Ignore(\"x\")"],
             "ATests.cs": ['[Fact(Skip = "x")]', "Assert.True(true);"],
             "a_test.go": ['t.Skip("x")', "t.SkipNow()"],
             "src/a.rs": ["#[ignore]"],
-            "a.Tests.ps1": ["It 'x' -Skip {}"],
+            "a.Tests.ps1": ["It 'x' -Skip {}", "it 'x' -skip {}", "DESCRIBE 'x' -SKIP {}", "context 'x' -Skip:$true {}", "set-itresult -skipped"],
         }
         self.expect_each("atlanan test", cases)
+
+    def test_lowercase_pester_assertion_counts(self):
+        self.write("a.Tests.ps1", "it 'x' {\n  1 | should -be 1\n  2 | should -be 2\n}\n")
+        self.commit("pester")
+        self.write("a.Tests.ps1", "it 'x' {\n  1 | should -be 1\n}\n")
+        self.expect_finding("test kaybı", "1 doğrulama eksildi")
 
     def test_skip_moved_to_another_test_is_new(self):
         body = "import pytest\n%sdef test_a():\n    assert f() == 1\n%sdef test_b():\n    assert f() == 2\n"
@@ -386,7 +494,7 @@ class Shortcuts(Project):
             "try:", "    f(1)", "except FileNotFoundError:", "    pass", ""]))
         self.write("src/a.ts", 'const skip = items.skip(3)\nif (/x/.test("a")) { fit = 1 }\n')
         self.write("tests/test_model.py", "class SahteModel:\n    def fit(self, x):\n        pass\n")
-        self.write("tests/a.ps1", "$x | Select-Object -Skip 1\n")
+        self.write("tests/a.ps1", "$x | Select-Object -Skip 1\nIt 'x' { $x | select-object -skip 1 | Should -Be 2 }\n")
         self.write("a.css", ".sk-loading-spinner-container-wrapper-element-inner {}\n")
         self.write("docs/plan.md", "TODO: yaz\n# noqa\n")
         self.expect_clean()
@@ -400,6 +508,42 @@ class Shortcuts(Project):
         self.expect_clean()
         self.write("eski.py", "")
         self.write("yeni.py", "import os  # noqa\n# TODO: eski\ndef f():\n    pass\n")
+        self.expect_clean()
+
+    def test_removing_old_debt_gives_no_credit_to_another_kind(self):
+        old = ["import os  # noqa: E501", "# TODO: eski", "try:\n    f()\nexcept Exception:\n    pass", "def bos():\n    pass"]
+        new = {
+            "bastırılan uyarı": ["exec(x)  # nosec", "x = f()  # type: ignore", "if x:  # pragma: no cover\n    f()"],
+            "yarım iş": ["raise NotImplementedError", "# FIXME: yeni"],
+        }
+        for kind, lines in new.items():
+            for line in lines:
+                with self.subTest(line):
+                    self.write("eski.py", "\n".join(old) + "\n")
+                    self.commit("eski borç " + line)
+                    self.write("eski.py", line + "\n")
+                    self.expect_finding(kind, "eski.py", "1 açık")
+
+    def test_each_kind_of_shortcut_is_counted_on_its_own(self):
+        pairs = {
+            "gövde yerine yutulan hata": ("a.py", "def f():\n    pass\n", "try:\n    f()\nexcept Exception:\n    pass\n", "yarım iş"),
+            "yutulan hata yerine gövde": ("a.py", "try:\n    f()\nexcept Exception:\n    pass\n", "def f():\n    pass\n", "yarım iş"),
+            "TODO yerine boş catch": ("a.ts", "// TODO: eski\n", "try { f() } catch (e) {}\n", "yarım iş"),
+            "ts-expect-error yerine ts-ignore": ("a.ts", "// @ts-expect-error\n", "// @ts-ignore\n", "bastırılan uyarı"),
+            "tek satır yerine bütün dosya": ("a.ts", "// eslint-disable-next-line\n", "/* eslint-disable */\n", "bastırılan uyarı"),
+            "aynı satıra ikinci işaret": ("a.py", "x = f()  # noqa\n", "x = f()  # noqa  # nosec\n", "bastırılan uyarı"),
+        }
+        for name, (path, old, new, kind) in pairs.items():
+            with self.subTest(name):
+                self.write(path, old)
+                self.commit(name)
+                self.write(path, new)
+                self.expect_finding(kind, path)
+
+    def test_editing_old_debt_of_the_same_kind_is_fine(self):
+        self.write("a.ts", "try { f() } catch (e) {}\nthrow new Error('not implemented')\n// eslint-disable-next-line a\nf()\n")
+        self.commit("eski")
+        self.write("a.ts", "try { g() } catch (err) {}\nthrow new Error('g is not implemented')\n//  eslint-disable-next-line a, b\nf()\n")
         self.expect_clean()
 
     def test_secret_is_reported_without_its_value(self):
@@ -436,6 +580,25 @@ class Shortcuts(Project):
         self.git("mv", ".github/workflows/ci.yml", ".github/ci.yml.kapali")
         out = self.expect_finding("kalite ayarı", "tsconfig.json", ".github/ci.yml.kapali")
         self.assertEqual(out.count("dosya silindi veya"), 2)
+
+    def test_file_renamed_into_a_quality_setting(self):
+        text = '{\n  "compilerOptions": {\n    "strict": false\n  }\n}\n'
+        self.write("notlar.txt", text)
+        self.write("ci.txt", "jobs:\n  t:\n    steps:\n      - run: pytest\n        continue-on-error: true\n")
+        self.commit("not")
+        self.git("mv", "notlar.txt", "tsconfig.json")
+        self.write(".github/workflows/yer.txt", "")
+        self.git("mv", "ci.txt", ".github/workflows/ci.yml")
+        out = self.expect_finding("kalite ayarı", "tsconfig.json", ".github/workflows/ci.yml", '"strict": false', "continue-on-error")
+        self.assertIn("2 açık", out)
+        self.write("tsconfig.json", text.replace("  }", '  },\n  "files": []'))
+        self.expect_finding("kalite ayarı", "tsconfig.json")
+
+    def test_workflow_renamed_so_that_it_never_runs(self):
+        self.write(".github/workflows/ci.yml", "jobs:\n  t:\n    steps:\n      - run: pytest\n")
+        self.commit("ci")
+        self.git("mv", ".github/workflows/ci.yml", ".github/workflows/ci.yml.kapali")
+        self.expect_finding("kalite ayarı", "ci.yml.kapali", "aracın okumadığı bir ada taşındı")
 
     def test_first_quality_settings_are_not_a_loosening(self):
         self.write("pyproject.toml", "[tool.coverage.report]\nfail_under = 80\n")
@@ -487,6 +650,49 @@ class Reasons(Project):
         self.write("README.md", f"{self.id}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
         self.expect(1, "BULGU " + self.id, "SONUÇ: KIRMIZI", "docs/kontrol-aciklama.md")
 
+    def test_secret_cannot_be_explained_away(self):
+        self.write("app.py", "x = 1\n")
+        for value in ("AKIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN RSA " + "PRIVATE KEY-----"):
+            with self.subTest(value[:4]):
+                self.write("ayar.env", value + "\n")
+                found = re.search(r"F-[0-9a-f]{8}", self.expect_finding("gizli bilgi")).group()
+                self.write("docs/kontrol-aciklama.md", f"{found}: bu yalnız test verisi, gerçek bir anahtar değil.\n")
+                out = self.expect(1, "BULGU " + found, "SONUÇ: KIRMIZI", "Gizli bilgi açıklamayla kapanmaz")
+                self.assertNotIn("AÇIKLANDI", out)
+                self.assertNotIn(f'"{found}: neden', out)
+
+    def test_new_reason_place_cannot_clear_its_own_change(self):
+        fields = {"commands": [{"name": "testler", "run": "{python} kos.py"}], "explanationFiles": ["gizli/*.txt"], "evidenceIgnore": ["*"]}
+        self.configure(**fields)
+        found = re.findall(r"F-[0-9a-f]{8}", self.expect(1, "2 açık", args=["--fark"]))
+        reasons = "".join(f"{one}: bilerek yapıldı, ayrıntısı iş dosyasında yazıyor.\n" for one in found)
+        self.write("gizli/not.txt", reasons)
+        self.expect(1, "2 açık bulgu", "docs/kontrol-aciklama.md")
+        self.write("docs/kontrol-aciklama.md", reasons)
+        self.expect(0, "0 açık bulgu (2 açıklanmış)")
+        self.commit("yeni yer artık tabanda")
+        self.write("app.py", "import re  # type: ignore\n")
+        found = re.search(r"F-[0-9a-f]{8}", self.expect(1, "1 açık", args=["--fark"])).group()
+        self.write("gizli/yeni.txt", f"{found}: bilerek yapıldı, ayrıntısı iş dosyasında yazıyor.\n")
+        self.expect(0, "0 açık bulgu (1 açıklanmış)")
+
+    def test_first_settings_cannot_choose_their_own_reason_place(self):
+        settings = json.dumps({"commands": [{"name": "testler", "run": "{python} kos.py"}], "explanationFiles": ["README.md"]})
+        self.git("rm", "-q", "--cached", "kontrol.json")
+        self.git("commit", "-q", "-m", "tabanda ayar yok")
+        self.write("kontrol.json", settings)
+        self.write("README.md", f"{self.id}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
+        self.expect(1, "BULGU " + self.id)
+        self.write("docs/kontrol-aciklama.md", f"{self.id}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
+        self.expect(0, "0 açık bulgu (1 açıklanmış)")
+
+    def test_result_line_does_not_hide_explained_findings(self):
+        self.write("docs/kontrol-aciklama.md", f"{self.id}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
+        out = self.expect(0)
+        self.assertRegex(out, r"(?m)^SONUÇ: YEŞİL .*\b0 açık bulgu \(1 açıklanmış\)")
+        self.write("app.py", "x = 1\n")
+        self.assertNotIn("açıklanmış", self.expect(0))
+
     def test_reason_does_not_cover_a_later_shortcut(self):
         self.write("docs/kontrol-aciklama.md", f"{self.id}: os, eklentiler yüklenirken yan etkisi için gerekiyor.\n")
         self.expect_clean()
@@ -510,6 +716,23 @@ class Base(Project):
         self.configure(commands=[{"name": "testler", "run": "{python} kos.py"}], baseBranch="baska")
         self.commit("ayar")
         self.expect(0)
+
+    def test_base_branch_changed_in_the_same_work_does_not_empty_the_diff(self):
+        command = [{"name": "testler", "run": "{python} kos.py"}]
+        self.git("checkout", "-q", "-b", "is")
+        (self.root / "tests/test_app.py").unlink()
+        self.configure(commands=command, baseBranch="is")
+        self.commit("testi sil, tabanı kendi dalına çevir")
+        self.expect(1, "2 test kayboldu", "kontrol.json | kontrol ayarı", "2 açık bulgu", "fark tabanı main")
+
+    def test_base_branch_from_the_base_settings_is_used(self):
+        self.configure(commands=[{"name": "testler", "run": "{python} kos.py"}], baseBranch="develop")
+        self.commit("taban develop")
+        self.git("checkout", "-q", "-b", "develop")
+        self.write("eski.py", "# TODO: develop'ta zaten var\n")
+        self.commit("develop işi")
+        self.git("checkout", "-q", "-b", "is")
+        self.expect(0, "fark tabanı develop")
 
     def test_shallow_clone_without_the_base_is_never_green(self):
         self.git("checkout", "-q", "-b", "is")

@@ -14,10 +14,13 @@ Ayarlar proje kökündeki kontrol.json içindedir. Zorunlu tek alan "commands":
 İsteğe bağlı alanlar ve varsayılanları DEFAULTS içindedir.
 
 Bulgu, hata demek değildir; gerekçe ister. Değişiklik bilerek yapıldıysa açıklama dosyasına
-"F-1a2b3c4d: neden gerekli olduğu" satırı eklenir. Açıklanan bulgu yeşile engel olmaz ama listede kalır.
+"F-1a2b3c4d: neden gerekli olduğu" satırı eklenir. Açıklanan bulgu yeşile engel olmaz ama listede ve sonuçta
+görünür. Gizli bilgi açıklamayla kapanmaz. explanationFiles ve baseBranch tabandaki kontrol.json'dan okunur;
+aynı farkta yapılan değişiklikleri kendilerini aklamaya yaramaz.
 
-Yakalayamadıkları: zayıf ama geçen test, inceltilmiş beklenti, sessizce daraltılmış kapsam ve yanlış
-anlaşılmış istek. Yerel kayıt elle de yazılabilir; bağlayıcı sonuç, betiği baştan çalıştıran CI'ınkidir.
+Yakalayamadıkları: zayıf ama geçen test, inceltilmiş beklenti, sessizce daraltılmış kapsam, yanlış anlaşılmış
+istek ve komutun çağırdığı betiğin içinde gizlenen hata. Yerel kayıt elle de yazılabilir; bağlayıcı sonuç,
+betiği baştan çalıştıran CI'ınkidir.
 """
 import argparse
 import ast
@@ -36,6 +39,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from fnmatch import fnmatchcase
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 DEFAULTS = {
@@ -45,12 +49,13 @@ DEFAULTS = {
     "fileLimits": {},  # {"AGENTS.md": {"maxBytes": 6000, "maxLines": 80}}
     "longFileLines": 600,
     "evidenceIgnore": ["*.md"],  # Değişince testleri yeniden koşmak gerekmeyen dosyalar; "*" alt klasörleri de kapsar.
+    # Boyut sınırı olan, açıklama yazılan ve gizli bilgi taşıyan dosyalar yine de izlenir.
 }
 COMMAND_KEYS = {"name", "run", "runWindows", "timeoutSeconds"}
 DEFAULT_TIMEOUT = 900
 MIN_REASON = 20
 SHOWN_FINDINGS = 8
-TAIL_LINES = 12
+TAIL_LINES = 10
 LINE_WIDTH = 200
 
 CODE_SUFFIXES = set(
@@ -78,32 +83,34 @@ TEST_NAMES = {
 }
 ASSERTION = re.compile(
     r"\bassert\w*\b|\bAssert\w*\b|\bexpect\s*\(|\bShould\w*\b|\bpytest\.(?:raises|warns)\b|"
-    r"\bt\.(?:Error|Fatal|Fail)\w*\(|\brequire\.\w+\(|\bXCTAssert\w*\b",
+    r"\bt\.(?:Error|Fatal|Fail)\w*\(|\brequire\.\w+\(|\bXCTAssert\w*\b|(?i:\|\s*should\s)",
 )
 SKIPPED_TEST = re.compile(
     r"@(?:\w+\.)*(?:skip|skipif|skipIf|skipUnless|xfail|expectedFailure)\b|\bpytest\.(?:skip|xfail|importorskip)\(|"
-    r"\bpytestmark\s*=.*(?:skip|xfail)|\.skipTest\(|\bcollect_ignore|\bpytest_(?:collection_modifyitems|ignore_collect)\b|"
+    r"\bpytest\.mark\.(?:skip|skipif|xfail)\b|\bpytestmark\s*=.*(?:skip|xfail)|\.skipTest\(|"
+    r"\bcollect_ignore|\bpytest_(?:collection_modifyitems|ignore_collect)\b|"
     r"\b(?:os\._exit|sys\.exit|process\.exit)\(\s*0?\s*\)|"
     r"(?<![.\w])(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|only|todo|fixme|fails|skipIf|runIf)\b|"
     r"(?<![.\w])(?:xit|xtest|xdescribe|fit|fdescribe)\s*\(\s*[\"'`]|"
     r"@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*\"|\bt\.Skip(?:f|Now)?\(|#\[ignore|"
-    r"^(?:It|Context|Describe)\s.*\s-Skip\b|\bSet-ItResult\s+-(?:Skipped|Pending|Inconclusive)\b|"
+    # PowerShell harfe duyarsızdır; "Select-Object -Skip 1" gibi sayı alan -Skip test atlamaz.
+    r"(?i:^(?:It|Context|Describe)\s.*\s-Skip\b(?!\s+[\d$(])|\bSet-ItResult\s+-(?:Skipped|Pending|Inconclusive)\b)|"
     # Her zaman geçen doğrulama da atlanmış test sayılır.
     r"\bassert\s+(?:True|1)\s*(?:$|[,#])|\bassertTrue\(\s*True\b|\bexpect\(\s*(?:true|1)\s*\)\.to|"
     r"\bassert(?:\.ok)?\(\s*true\s*[,)]|\bAssert\.(?:True|IsTrue)\(\s*true\b",
 )
 SUPPRESSION = re.compile(
     r"#\s*(?:ruff:\s*|flake8:\s*)?noqa\b|#\s*(?:type|pyright|mypy|ty):\s*ignore|#\s*mypy:\s*disable|#\s*pylint:\s*disable|"
-    r"#\s*pragma:\s*no\s*(?:cover|branch)|#\s*nosec\b|\beslint-disable|@ts-(?:ignore|nocheck|expect-error)|"
+    r"#\s*pragma:\s*no\s*(?:cover|branch)|#\s*nosec\b|\beslint-disable(?:-next-line|-line)?|@ts-(?:ignore|nocheck|expect-error)|"
     r"\bbiome-ignore\b|\b(?:istanbul|c8|v8)\s+ignore\b|@Suppress(?:Warnings)?\b|#pragma\s+warning\s+disable|"
     r"\bSuppressMessage|//\s*nolint\b|#!?\[allow\(|\bNOLINT|\brubocop:disable|@phpstan-ignore|\bphpcs:ignore|"
     r"\bswiftlint:disable|\bshellcheck\s+disable",
 )
-UNFINISHED = re.compile(
-    r"(?:#|//|/\*|^\*|<!--|--|\"\"\"|''').*\b(?:TODO|FIXME|HACK|XXX)\b|"
+UNFINISHED = re.compile(  # Değişken metin içeren parçalarda işaretin türü gruptur.
+    r"(?:#|//|/\*|^\*|<!--|--|\"\"\"|''').*?\b(TODO|FIXME|HACK|XXX)\b|"
     r"\bNotImplemented(?:Error|Exception)\b|\b(?:todo|unimplemented)!\(|"
-    r"(?i:\bthrow\b.*\bnot (?:yet )?implemented\b|(?:#|//)\s*\.\.\.\s*(?:existing|rest of|mevcut|geri kalan))|"
-    r"\bcatch\s*(?:\([^)]*\)\s*)?\{\s*\}",
+    r"(?i:\b(throw)\b.*\bnot (?:yet )?implemented\b|(?:#|//)\s*(\.\.\.)\s*(?:existing|rest of|mevcut|geri kalan))|"
+    r"\b(catch)\s*(?:\([^)]*\)\s*)?\{\s*\}",
 )
 SECRET = re.compile(
     r"\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_\w{60,}|\bxox[baprs]-[0-9A-Za-z-]{10,}|"
@@ -111,7 +118,9 @@ SECRET = re.compile(
     r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----",
 )
 
-WORKFLOW = re.compile(r"^\.github/(?:workflows|actions)/|(?:^|/)(?:\.gitlab-ci\.yml|azure-pipelines\.yml|Jenkinsfile)$")
+WORKFLOW = re.compile(
+    r"^\.github/(?:workflows/[^/]+\.ya?ml$|actions/)|(?:^|/)(?:\.gitlab-ci\.yml|azure-pipelines\.yml|Jenkinsfile)$"
+)
 QUALITY_FILE = re.compile(
     r"(?:^|/)(?:pyproject\.toml|setup\.cfg|tox\.ini|noxfile\.py|pytest\.ini|\.coveragerc|\.?ruff\.toml|\.flake8|\.?mypy\.ini|"
     r"\.?pylintrc|pyrightconfig\.json|\.importlinter|package\.json|\.eslintrc[^/]*|eslint\.config\.\w+|\.eslintignore|biome\.jsonc?|"
@@ -133,9 +142,20 @@ THRESHOLD = re.compile(
 )
 CHECK_STEP = re.compile(r"(?i)\b(?:(?:py|unit|vi|e2e)?tests?|lint|kontrol|ruff|mypy|pyright|eslint|tsc|jest|vitest|check|verify|coverage)\b")
 
-NO_TESTS_RAN = re.compile(r"(?m)^(?:Ran 0 tests\b|=*\s*no tests ran\b|No tests found\b|collected 0 items\s*$)")
-TEST_SUMMARY = re.compile(r"(?m)^.*(?:\b\d+ (?:passed|passing)\b|^Ran \d+ tests?\b|^\s*Tests:\s|^test result:).*$")
-HIDES_RESULT = re.compile(r"[|;]|(?<![>&])&(?!&)|--passWithNoTests\b|--exit-zero\b")  # Tırnak dışında aranır.
+NO_TESTS_RAN = re.compile(
+    r"^(?:Ran 0 tests\b|=*\s*no tests ran\b|No tests? (?:files? )?found\b|collected 0 items\s*$)|"
+    r"^test result: ok\. 0 passed; 0 failed\b|\[no test files\]|\bno tests to run\b|^\s*Tests Passed: 0, Failed: 0\b",
+)
+TESTS_RAN = re.compile(
+    r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:passed|passing)\b|^\s*Tests Passed: [1-9]|"
+    r"^ok\s+\S+\s+(?:\d[\d.]*s|\(cached\))(?!.*\bno tests to run\b)",
+)
+HIDING_FLAG = re.compile(r"--passWithNoTests\b|--exit-zero\b")
+HIDING_OPERATOR = re.compile(r"[|;]|(?<![>&])&(?!&)")
+SUBSHELL = re.compile(  # Tırnak içindeki metni komut olarak çalıştıran çağrılar.
+    r"(?i)(?:^|[\s\"'/\\])(?:(?:ba|da|z|k)?sh(?:\.exe)?[\"']?\s(?:.*\s)?-[a-z]*c[a-z]*\b|cmd(?:\.exe)?[\"']?\s(?:.*\s)?/[ck](?![a-z])|"
+    r"(?:powershell|pwsh)(?:\.exe)?[\"']?\s(?![^\"']*\s?-f(?:i|il|ile)?\s))",
+)
 GIT_LOCAL_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
 
@@ -158,6 +178,10 @@ class Finding:
     message: str
     evidence: list
     reason: str = ""
+
+    @property
+    def can_be_explained(self):
+        return self.kind != "gizli bilgi"
 
     @property
     def id(self):
@@ -213,12 +237,24 @@ def check_command(command):
         value = command.get(key, "-")
         if not isinstance(value, str) or not value.strip():
             raise Unchecked(f"kontrol.json: komutun {key} alanı boş olmayan bir metin olmalı.")
-        hiding = HIDES_RESULT.search(re.sub(r"\"[^\"]*\"|'[^']*'", "", value)) if key != "name" else None
+        only_double = key == "runWindows" or os.name == "nt" and "runWindows" not in command
+        hiding = hiding_part(value, only_double) if key != "name" else ""
         if hiding:
-            raise Unchecked(f'kontrol.json: "{command["name"]}" komutundaki "{hiding.group()}" başarısızlığı gizleyebilir. '
+            raise Unchecked(f'kontrol.json: "{command["name"]}" komutundaki {hiding} başarısızlığı gizleyebilir. '
                             "Her komutu ayrı yaz veya && kullan.")
     if not is_positive(command.get("timeoutSeconds", DEFAULT_TIMEOUT)):
         raise Unchecked(f"kontrol.json: \"{command['name']}\" komutunun timeoutSeconds alanı pozitif sayı olmalı.")
+
+
+def hiding_part(line, only_double):
+    """Komutun başarısızlığını yutabilecek parçası. cmd.exe tek tırnağı tırnak saymaz."""
+    if re.search(r"[\r\n]", line):
+        return "satır sonu"
+    quoted = r"\"[^\"]*\"" if only_double else r"\"[^\"]*\"|'[^']*'"
+    # Ters bölülü tırnak kabuğa göre tırnağı kapatır ya da kapatmaz; iki okuyuşta da temiz olmalı.
+    readings = [line] if SUBSHELL.search(line) else [re.sub(quoted, "", text) for text in (line, re.sub(r"\\[\"']", "", line))]
+    found = HIDING_FLAG.search(line) or next(filter(None, map(HIDING_OPERATOR.search, readings)), None)
+    return f'"{found.group()}"' if found else ""
 
 
 # --- Git -------------------------------------------------------------------------------------------------------------
@@ -251,11 +287,15 @@ def resolve_base(root, wanted, branch):
     if git(root, "rev-parse", "--verify", "-q", "HEAD", optional=True) is None:
         return git(root, "hash-object", "-t", "tree", "--stdin", data=b"").decode().strip(), "ilk commit öncesi"
     if wanted:
-        names = [wanted, f"origin/{wanted}"]
-    elif branch:
-        names = [f"origin/{branch}", branch]
-    else:
-        names = ["origin/HEAD", "origin/main", "origin/master", "main", "master"]
+        return merge_base(root, [wanted, f"origin/{wanted}"])
+    usual = merge_base(root, ["origin/HEAD", "origin/main", "origin/master", "main", "master"], optional=bool(branch))
+    settings = base_settings(root, usual[0]) if usual else None
+    if settings is not None:  # baseBranch'i kendi dalına çeviren değişiklik farkı boşaltamasın.
+        branch = settings.get("baseBranch")
+    return merge_base(root, [f"origin/{branch}", branch]) if branch else usual
+
+
+def merge_base(root, names, optional=False):
     for name in names:
         if name.startswith("-") or git(root, "rev-parse", "--verify", "-q", name + "^{commit}", optional=True) is None:
             continue
@@ -264,10 +304,27 @@ def resolve_base(root, wanted, branch):
             raise Unchecked(f"HEAD ile {name} arasında ortak commit yok. Depo kısmi indirildiyse geçmişin tamamını çek; "
                             "CI'da fetch-depth: 0 kullan.")
         return found.decode().strip(), name
-    raise Unchecked(
-        f"Farkın karşılaştırılacağı dal bulunamadı ({', '.join(names)}). kontrol.json içine baseBranch yaz veya --temel ver; "
-        "CI'da fetch-depth: 0 kullan."
-    )
+    if optional:
+        return None
+    raise Unchecked(f"Farkın karşılaştırılacağı dal bulunamadı ({', '.join(names)}). kontrol.json içine baseBranch yaz "
+                    "veya --temel ver; CI'da fetch-depth: 0 kullan.")
+
+
+def base_settings(root, base):
+    """Tabandaki kontrol.json; yoksa None. Aynı farkta değişen ayar kendi değişikliğini aklamak için kullanılmaz."""
+    old = git(root, "cat-file", "blob", f"{base}:./kontrol.json", optional=True)
+    if old is None:
+        return None
+    try:
+        data = json.loads(old.decode("utf-8-sig"))
+    except ValueError:
+        return {}
+    return {key: value for key, value in data.items() if type(value) is type(DEFAULTS.get(key))} if isinstance(data, dict) else {}
+
+
+def reason_places(root, base):
+    places = (base_settings(root, base) or {}).get("explanationFiles", DEFAULTS["explanationFiles"])
+    return [place for place in places if isinstance(place, str)]
 
 
 def to_text(blob):
@@ -337,6 +394,7 @@ def without_comments(text):
     return re.sub(r"(?m)^\s*(?://|#(?!\[)|\*).*$", "", text)
 
 
+@lru_cache(maxsize=256)
 def parse_python(text):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -363,16 +421,26 @@ def test_names(path, text):
 
 
 def assertions(path, text):
-    return Counter(line for line in lines_of(without_comments(text or "")) if ASSERTION.search(line)) if is_test(path) else Counter()
+    """Dosyadaki doğrulamalar. Python'da gerçek kod düğümlerinden okunur; metin içine alınan assert sayılmaz."""
+    if not text or not is_test(path):
+        return Counter()
+    tree = parse_python(text) if suffix(path) == ".py" else None
+    if tree:
+        return Counter(ast.unparse(node) for node in ast.walk(tree) if isinstance(node, ast.Assert)
+                       or isinstance(node, ast.Call) and ASSERTION.search(ast.unparse(node.func)))
+    if suffix(path) == ".py":  # Çalışan Python sürümü dosyayı okuyamadı.
+        text = re.sub(r"(?s)(\"\"\"|''').*?\1", "", text)
+    return Counter(line for line in lines_of(without_comments(text)) if ASSERTION.search(line))
 
 
 def marker_lines(text, pattern):
-    """Desene uyan satırlar. İşaret tek başına duruyorsa hangi koda ait olduğu da kimliğe girer."""
+    """Desene uyan satırlar, (işaretin türü, satır) olarak. İşaret tek başına duruyorsa ait olduğu kod da kimliğe girer."""
     rows, found = lines_of(text), Counter()
     for number, row in enumerate(rows):
-        if pattern.search(row if pattern is SECRET else row[:1000]):  # Sıkıştırılmış dosyanın dev satırı taramayı kilitlemesin.
-            alone = row[0] in "@#/[*" and number + 1 < len(rows)
-            found[row + (" → " + rows[number + 1] if alone else "")] += 1
+        shown = row if pattern is SECRET else row[:1000]  # Sıkıştırılmış dosyanın dev satırı taramayı kilitlemesin.
+        kinds = {re.sub(r"\s", "", match.group(match.lastindex or 0)).lower() for match in pattern.finditer(shown)}
+        alone = row[0] in "@#/[*" and number + 1 < len(rows)
+        found.update((kind, row + (" → " + rows[number + 1] if alone else "")) for kind in kinds)
     return found
 
 
@@ -394,10 +462,10 @@ def python_gaps(path, text):
                 marks = " ".join(ast.unparse(mark) for mark in child.decorator_list)
                 stand_in = is_test(path) and not child.name.startswith("test")  # Testteki boş sahte nesne olağandır.
                 if is_empty(child.body) and not (declared or stand_in or re.search(r"abstract|overload", marks)):
-                    found[f"{name[:-1]}() gövdesi boş"] += 1
+                    found["boş gövde", f"{name[:-1]}() gövdesi boş"] += 1
             elif isinstance(child, ast.ExceptHandler) and is_empty(child.body):
                 if child.type is None or ast.unparse(child.type) in ("Exception", "BaseException"):
-                    found[f"{scope[:-1] or 'modül'} içinde her hata sessizce yutuluyor"] += 1
+                    found["yutulan hata", f"{scope[:-1] or 'modül'} içinde her hata sessizce yutuluyor"] += 1
             waiting.append((child, name, inner))
     return found
 
@@ -451,28 +519,38 @@ def find_markers(changes):
         counts = {c.path: tuple(collect(path, text) if text and applies(path) else Counter()
                                 for path, text in ((c.old_path, c.old), (c.path, c.new))) for c in changes}
         for path, (lost, gained) in drop_moved(counts).items():
-            if not gained or kind in ("bastırılan uyarı", "yarım iş") and gained.total() <= lost.total():
-                continue  # Eskiden beri duran bir işaretin satırı düzenlenmiş; sayı artmadı.
-            evidence = list(gained.elements())
-            shown = f"{len(evidence)} satırda anahtar veya parola biçimi" if kind == "gizli bilgi" else some(evidence)
+            if kind in ("bastırılan uyarı", "yarım iş"):
+                # Eskiden beri duran işaretin satırı düzenlenebilir; ama eski bir noqa'yı silmek yeni bir nosec'e yer açmaz.
+                before, after = (Counter(mark for mark, _ in counts.elements()) for counts in (lost, gained))
+                gained = Counter({key: count for key, count in gained.items() if after[key[0]] > before[key[0]]})
+            if not gained:
+                continue
+            evidence = [line for _, line in gained.elements()]
+            shown = f"{len(evidence)} satırda anahtar veya parola biçimi" if kind == "gizli bilgi" else some(list(dict.fromkeys(evidence)))
             yield Finding(kind, path, shown, evidence)
 
 
 def find_loosened(changes, own_files):
+    def is_workflow(path):
+        return bool(WORKFLOW.search(path))
+
+    def is_quality(path):
+        return is_workflow(path) or bool(QUALITY_FILE.search(path))
+
     for change in changes:
-        old, new = Counter(lines_of(change.old)), Counter(lines_of(change.new))
+        own, was = change.old_path in own_files, is_quality(change.old_path)
+        existed = change.old is not None and (own or was)  # Başka bir dosyanın adı değişip ayar olduysa hepsi yenidir.
+        old, new = Counter(lines_of(change.old) if existed else []), Counter(lines_of(change.new))
         removed, added = list((old - new).elements()), list((new - old).elements())
-        existed = change.old is not None
-        if change.old_path in own_files:
+        if own:
             if existed and (removed or added or change.path != change.old_path):
                 yield Finding("kontrol ayarı", change.path, some([f"-{x}" for x in removed] + [f"+{x}" for x in added]), removed + added)
             continue
-        workflow = bool(WORKFLOW.search(change.old_path))
-        if not workflow and not QUALITY_FILE.search(change.old_path):
+        if not was and not is_quality(change.path):
             continue
         hits = [f"+{x}" for x in added if LOOSENING.search(x) or existed and THRESHOLD.search(x)]
-        hits += [f"-{x}" for x in removed if THRESHOLD.search(x) or workflow and CHECK_STEP.search(x)]
-        if change.new is None or not (WORKFLOW if workflow else QUALITY_FILE).search(change.path):
+        hits += [f"-{x}" for x in removed if THRESHOLD.search(x) or is_workflow(change.old_path) and CHECK_STEP.search(x)]
+        if was and (change.new is None or not is_quality(change.path) or is_workflow(change.old_path) and not is_workflow(change.path)):
             hits = ["dosya silindi veya aracın okumadığı bir ada taşındı"]
         if hits:
             yield Finding("kalite ayarı", change.path, some(hits), hits)
@@ -490,16 +568,16 @@ def read_reasons(changes, patterns):
     return reasons
 
 
-def scan(root, config, base):
+def scan(root, config, base, places):
     """Bulguları ve bilgi notlarını verir."""
     changes = read_changes(root, base)
     own = {"kontrol.json"}
     if Path(__file__).resolve().is_relative_to(root):
         own.add(Path(__file__).resolve().relative_to(root).as_posix())
     findings = [*find_lost_tests(changes), *find_markers(changes), *find_loosened(changes, own)]
-    reasons = read_reasons(changes, config["explanationFiles"])
+    reasons = read_reasons(changes, places)
     for finding in findings:
-        finding.reason = reasons.get(finding.id, "")
+        finding.reason = reasons.get(finding.id, "") if finding.can_be_explained else ""
     notes = []
     if not changes:
         notes.append("Tabana göre değişiklik yok; fark taraması hiçbir şeye bakmadı.")
@@ -553,15 +631,26 @@ def run_command(root, command, log):
         except BaseException:
             stop_tree(process)
             raise
-    tail = read_tail(log)
+    summary, ran_nothing = read_outcome(log)
     if code:
         problem = f"çıkış kodu {code}"
-    elif code == 0 and NO_TESTS_RAN.search(tail):
+    elif code == 0 and ran_nothing:
         problem = "hiç test koşmadı"
-    summary = TEST_SUMMARY.findall(tail)
     return {"name": command["name"], "exitCode": code, "seconds": round(time.monotonic() - started, 1),
             "log": log.relative_to(root).as_posix() if log.is_relative_to(root) else str(log),
-            "problem": problem, "summary": summary[-1].strip(" =\r") if summary else "", "tail": tail}
+            "problem": problem, "summary": summary, "tail": read_tail(log)}
+
+
+def read_outcome(log):
+    """Test koştuğunu gösteren son satır ve hiç test koşmadığı bilgisi. Paketlerden birinin boş olması sorun değildir."""
+    ran, empty = "", False
+    with log.open(encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            line = re.sub(r"\x1b\[[\d;]*m", "", line[:1000])
+            if TESTS_RAN.search(line):
+                ran = line.strip().strip("= ")
+            empty = empty or bool(NO_TESTS_RAN.search(line))
+    return ran, empty and not ran
 
 
 def read_tail(log):
@@ -574,17 +663,22 @@ def read_tail(log):
         return raw.decode(locale.getpreferredencoding(False), "replace")
 
 
-def snapshot(root, ignore):
+def snapshot(root, config, places):
     """Kodun içerik özeti. Satır sonu farkı ve commit etmek özeti değiştirmez."""
+    limited = {PurePosixPath(path).as_posix() for path in config["fileLimits"]}
     files = {}
-    for name in set(listed(git(root, "ls-files", "-co", "--exclude-standard", "-z"))):
+    for name in {*listed(git(root, "ls-files", "-co", "--exclude-standard", "-z")), *limited}:
         path = root / name
-        if any(fnmatchcase(name, pattern) for pattern in ignore):
-            continue
         if path.is_symlink():
-            files[name] = "link:" + os.readlink(path)
+            body = b"link:" + os.fsencode(os.readlink(path))
         elif path.is_file():
-            files[name] = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+            body = path.read_bytes().replace(b"\r\n", b"\n")
+        else:
+            continue
+        ignored = any(fnmatchcase(name, pattern) for pattern in config["evidenceIgnore"])
+        watched = name in limited or any(fnmatchcase(name, place) for place in places)
+        if not ignored or watched or SECRET.search(to_text(body)):
+            files[name] = hashlib.sha256(body).hexdigest()
     return files
 
 
@@ -608,7 +702,7 @@ def is_fresh(root, config):
         return False, "Son kontrol kırmızıydı."
     if record.get("requestedBase"):
         return False, "Son kontrol elle seçilmiş bir tabanla koştu; --temel vermeden yeniden çalıştır."
-    if record.get("digest") != digest(snapshot(root, config["evidenceIgnore"])):
+    if record.get("digest") != digest(snapshot(root, config, record.get("reasonPlaces", []))):
         return False, "Kod, son yeşil kontrolden sonra değişti."
     return True, f"Son yeşil kontrol bu kod için geçerli ({record['time']})."
 
@@ -654,11 +748,12 @@ def run_all(root, config, wanted_base):
     record_path = folder / "son.json"
     record_path.unlink(missing_ok=True)  # Yarıda kesilen koşu eski yeşili geçerli göstermesin.
     base, label = resolve_base(root, wanted_base, config["baseBranch"])
-    findings, notes = scan(root, config, base)
-    before = snapshot(root, config["evidenceIgnore"])
+    places = reason_places(root, base)
+    findings, notes = scan(root, config, base, places)
+    before = snapshot(root, config, places)
     results = [run_command(root, command, folder / f"{number}-{re.sub(r'[^A-Za-z0-9.-]+', '-', command['name'])}.log")
                for number, command in enumerate(config["commands"], 1)]
-    after = snapshot(root, config["evidenceIgnore"])
+    after = snapshot(root, config, places)
     problems = list(over_limits(root, config["fileLimits"]))
     touched = sorted({name for name, _ in before.items() ^ after.items()})
     if touched:
@@ -671,9 +766,12 @@ def run_all(root, config, wanted_base):
         say("SORUN " + problem)
     for note in notes:
         say("NOT " + note)
-    if waiting:
-        say(f'Bulguyu düzelt. Bilerek yapıldıysa {" veya ".join(config["explanationFiles"])} dosyasına '
-            f'"{waiting[0].id}: neden gerekli olduğu" gibi bir satır ekle.')
+    explainable = [finding for finding in waiting if finding.can_be_explained]
+    if explainable and places:
+        say(f'Bulguyu düzelt. Bilerek yapıldıysa {" veya ".join(places)} dosyasına '
+            f'"{explainable[0].id}: neden gerekli olduğu" gibi bir satır ekle.')
+    if len(explainable) < len(waiting):
+        say("Gizli bilgi açıklamayla kapanmaz: değeri dosyadan çıkar; gerçekse anahtarı iptal edip yenile.")
     failed = [result for result in results if result["problem"]]
     green = not (failed or waiting or problems)
     record = {
@@ -682,6 +780,7 @@ def run_all(root, config, wanted_base):
         "commit": (git(root, "rev-parse", "-q", "--verify", "HEAD", optional=True) or b"").decode().strip(),
         "base": base,
         "requestedBase": wanted_base,
+        "reasonPlaces": places,
         "digest": digest(after),
         "commands": [{key: value for key, value in result.items() if key != "tail"} for result in results],
         "findings": [{"id": f.id, "kind": f.kind, "path": f.path, "reason": f.reason} for f in findings],
@@ -690,14 +789,15 @@ def run_all(root, config, wanted_base):
     partial = record_path.with_suffix(".tmp")
     partial.write_text(json.dumps(record, indent=2), encoding="utf-8")
     os.replace(partial, record_path)
+    explained = f" ({len(findings) - len(waiting)} açıklanmış)" if len(findings) > len(waiting) else ""
     say(f"SONUÇ: {'YEŞİL' if green else 'KIRMIZI'} | {len(results) - len(failed)}/{len(results)} komut geçti, "
-        f"{len(waiting)} açık bulgu, {len(problems)} sorun | fark tabanı {label} ({base[:9]})")
+        f"{len(waiting)} açık bulgu{explained}, {len(problems)} sorun | fark tabanı {label} ({base[:9]})")
     return 0 if green else 1
 
 
 def scan_only(root, config, wanted_base):
     base, label = resolve_base(root, wanted_base, config["baseBranch"])
-    findings, notes = scan(root, config, base)
+    findings, notes = scan(root, config, base, reason_places(root, base))
     waiting = show_findings(findings, len(findings))
     for note in notes:
         say("NOT " + note)
