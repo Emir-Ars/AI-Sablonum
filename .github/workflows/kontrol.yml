@@ -3,15 +3,17 @@ name: kontrol
 on:
   push:
     paths:
-      - 'sablon/docs/rehber/kontrol.py'
-      - 'sablon/kontrol.json'
-      - 'tests/test_kontrol.py'
+      - 'genel/**'
+      - 'sablon/**'
+      - 'surum.json'
+      - 'tests/*.py'
       - '.github/workflows/kontrol.yml'
   pull_request:
     paths:
-      - 'sablon/docs/rehber/kontrol.py'
-      - 'sablon/kontrol.json'
-      - 'tests/test_kontrol.py'
+      - 'genel/**'
+      - 'sablon/**'
+      - 'surum.json'
+      - 'tests/*.py'
       - '.github/workflows/kontrol.yml'
 
 permissions:
@@ -31,5 +33,5 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - name: Kontrol betiğinin testleri
+      - name: Kontrol betiğinin ve kurulan paketin testleri
         run: python -m unittest discover -s tests -p "test_*.py" -v

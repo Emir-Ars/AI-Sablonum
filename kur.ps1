@@ -161,7 +161,7 @@ try {
     # Kaynaklar yalnız şablon klasörlerinden gelir; hedefler araç ve Git ayar klasörlerine yazılamaz.
     $allowedSourcePrefixes = @('genel/', 'sablon/')
     $blockedTargetPrefixes = @('.git/', '.claude/', '.codex/', '.gemini/', '.agents/', '.agent/', '.vscode/', '.ai-sablon/')
-    $requiredTargets = @('AGENTS.md', 'docs/DURUM.md', 'docs/aktif-asama/PLAN.md')
+    $requiredTargets = @('AGENTS.md', 'kontrol.json', 'docs/DURUM.md', 'docs/rehber/kontrol.py')
     $expectedGenerated = @('CLAUDE.md', 'GEMINI.md', '.ai-sablon/kurulum.json')
     if (@($version.generatedFiles).Count -ne 3 -or @(Compare-Object ($version.generatedFiles | Sort-Object) ($expectedGenerated | Sort-Object)).Count -ne 0) { throw 'Üretilecek dosya listesi geçersiz.' }
     $pendingFeatures = @($version.pendingFeatures | Where-Object { $null -ne $_ })
@@ -199,10 +199,10 @@ try {
     $sourceFiles.Add([pscustomobject]@{path='surum.json'; sha256=(Get-BytesHash $versionBytes)})
     $sourceFiles.Add([pscustomobject]@{path='kur.ps1'; sha256=(Get-BytesHash ([IO.File]::ReadAllBytes($PSCommandPath)))})
 
-    $claudeText = "@AGENTS.md`n`n# Claude için proje girişi`n`nÇalışma kuralları yukarıdaki AGENTS.md içindedir. Oturuma docs/DURUM.md ile başla; uygulama için kullanıcının yetkilendirdiği kapsamı bekle.`n"
+    $claudeText = "@AGENTS.md`n"
     [byte[]]$claudeBytes = $utf8.GetBytes($claudeText)
     $payload.Add([pscustomobject]@{relativePath='CLAUDE.md'; path=(Get-PackagePath $targetRoot 'CLAUDE.md'); bytes=$claudeBytes; sha256=(Get-BytesHash $claudeBytes); lfSha256=(Get-LfHash $claudeBytes)})
-    $geminiText = "@AGENTS.md`n`n# Gemini için proje girişi`n`nÇalışma kuralları yukarıdaki AGENTS.md içindedir. Oturuma docs/DURUM.md ile başla; uygulama için kullanıcının yetkilendirdiği kapsamı bekle.`n"
+    $geminiText = "@AGENTS.md`n"
     [byte[]]$geminiBytes = $utf8.GetBytes($geminiText)
     $payload.Add([pscustomobject]@{relativePath='GEMINI.md'; path=(Get-PackagePath $targetRoot 'GEMINI.md'); bytes=$geminiBytes; sha256=(Get-BytesHash $geminiBytes); lfSha256=(Get-LfHash $geminiBytes)})
     $recordPath = Get-PackagePath $targetRoot '.ai-sablon/kurulum.json'

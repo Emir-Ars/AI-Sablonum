@@ -504,7 +504,7 @@ def find_lost_tests(changes):
             yield Finding("test kaybı", change.path, ", ".join(parts), [*lost, str(fewer)])
 
 
-def find_markers(changes):
+def find_markers(changes, own_files):
     def lines(pattern):
         return lambda path, text: marker_lines(text, pattern)
 
@@ -516,8 +516,10 @@ def find_markers(changes):
         ("gizli bilgi", lambda path: True, lines(SECRET)),
     ]
     for kind, applies, collect in kinds:
+        # Bu betik aradığı işaretleri desen olarak kendi içinde taşır. Değişikliğini find_loosened bütünüyle bildirir.
+        looked = [c for c in changes if kind == "gizli bilgi" or not {c.path, c.old_path} <= own_files]
         counts = {c.path: tuple(collect(path, text) if text and applies(path) else Counter()
-                                for path, text in ((c.old_path, c.old), (c.path, c.new))) for c in changes}
+                                for path, text in ((c.old_path, c.old), (c.path, c.new))) for c in looked}
         for path, (lost, gained) in drop_moved(counts).items():
             if kind in ("bastırılan uyarı", "yarım iş"):
                 # Eskiden beri duran işaretin satırı düzenlenebilir; ama eski bir noqa'yı silmek yeni bir nosec'e yer açmaz.
@@ -579,14 +581,15 @@ def scan(root, config, base, places):
     own = {"kontrol.json"}
     if Path(__file__).resolve().is_relative_to(root):
         own.add(Path(__file__).resolve().relative_to(root).as_posix())
-    findings = [*find_lost_tests(changes), *find_markers(changes), *find_loosened(changes, own)]
+    findings = [*find_lost_tests(changes), *find_markers(changes, own), *find_loosened(changes, own)]
     reasons = read_reasons(changes, places)
     for finding in findings:
         finding.reason = reasons.get(finding.id, "") if finding.can_be_explained else ""
     notes = []
     if not changes:
         notes.append("Tabana göre değişiklik yok; fark taraması hiçbir şeye bakmadı.")
-    sizes = {c.path: (len((c.old or "").splitlines()), len((c.new or "").splitlines())) for c in changes if is_code(c.path)}
+    sizes = {c.path: (len((c.old or "").splitlines()), len((c.new or "").splitlines()))
+             for c in changes if is_code(c.path) and c.path not in own}
     long = [f"{path} ({after} satır)" for path, (before, after) in sizes.items() if after > max(before, config["longFileLines"])]
     if long:
         notes.append(f"Uzun dosya büyüdü, ayırmak işe yarar mı bak: {some(long)}")

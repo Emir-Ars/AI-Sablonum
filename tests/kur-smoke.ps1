@@ -25,13 +25,15 @@ function Get-FileSha {
 function Invoke-ChildScript {
     # Betiği ayrı bir powershell.exe sürecinde çalıştırır; çıkış kodu, stdout ve stderr döner.
     param([string]$ScriptPath, [string[]]$ScriptArguments)
+    return Invoke-Child 'powershell.exe' (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ScriptPath) + $ScriptArguments)
+}
+
+function Invoke-Child {
+    param([string]$FilePath, [string[]]$Arguments)
     $outFile = Join-Path $runRoot ('cikti-' + [Guid]::NewGuid().ToString('N') + '.out')
     $errFile = Join-Path $runRoot ('cikti-' + [Guid]::NewGuid().ToString('N') + '.err')
-    $argumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $ScriptPath + '"'))
-    foreach ($argument in $ScriptArguments) {
-        if ($argument.StartsWith('-')) { $argumentList += $argument } else { $argumentList += ('"' + $argument + '"') }
-    }
-    $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $argumentList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+    $argumentList = @($Arguments | ForEach-Object { if ($_.StartsWith('-')) { $_ } else { '"' + $_ + '"' } })
+    $process = Start-Process -FilePath $FilePath -ArgumentList $argumentList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outFile -RedirectStandardError $errFile
     $stdout = [IO.File]::ReadAllText($outFile, $utf8NoBom)
     $stderr = [IO.File]::ReadAllText($errFile, $utf8NoBom)
     return [pscustomobject]@{ Code = $process.ExitCode; Out = $stdout; Err = $stderr }
@@ -74,6 +76,13 @@ function Assert-True {
 function Skip-Scenario {
     param([string]$Reason)
     throw ('ATLANDI: ' + $Reason)
+}
+
+function Skip-OnlyLocally {
+    # CI'da eksik araç veya geçmiş, atlanan değil kalan senaryodur; yoksa koruma sessizce denenmemiş olur.
+    param([string]$Reason)
+    if ($env:GITHUB_ACTIONS -eq 'true') { throw ('CI ortamında eksik: ' + $Reason) }
+    Skip-Scenario $Reason
 }
 
 function Invoke-Scenario {
@@ -206,7 +215,7 @@ try {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $repoRoot $repoNoBom))
             Assert-True (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191)) ('Depo dosyasında BOM var: ' + $repoNoBom)
         }
-        foreach ($psRel in @('kur.ps1', 'guncelle.ps1', 'tests\kur-smoke.ps1', 'tests\bilinen-hashler.ps1', 'sablon\docs\kurallar\betikler\sablon-kontrol.ps1', 'sablon\docs\kurallar\betikler\arsivle.ps1')) {
+        foreach ($psRel in @('kur.ps1', 'guncelle.ps1', 'tests\kur-smoke.ps1', 'tests\bilinen-hashler.ps1')) {
             $psBytes = [IO.File]::ReadAllBytes((Join-Path $repoRoot $psRel))
             Assert-True ($psBytes.Length -ge 3 -and $psBytes[0] -eq 239 -and $psBytes[1] -eq 187 -and $psBytes[2] -eq 191) ($psRel + ' BOM''lu değil.')
         }
@@ -216,11 +225,12 @@ try {
         }
     }
 
-    Invoke-Scenario 'R1 Kurulu belgelerdeki yerel bağlantılar ve rehber yolları hedefte var' {
+    Invoke-Scenario 'R1 Kurulu belgelerde adı geçen dosyalar hedefte var, eski düzenin adı geçmiyor' {
         Assert-True ($null -ne $cleanResult -and $cleanResult.Code -eq 0) 'Senaryo 1 başarısız; bağlantı kontrolü yapılamaz.'
+        # Bu dosyaları ajan ilk gerektiğinde açar; ilk ikisinin biçimi planla.md içindedir.
+        $openedLater = @('docs/KARARLAR.md', 'docs/YOL_HARITASI.md', 'docs/kontrol-aciklama.md')
         $broken = New-Object 'Collections.Generic.List[string]'
-        $linkCount = 0
-        $guideCount = 0
+        $pathCount = 0
         foreach ($file in Get-ChildItem -LiteralPath $cleanTarget -Recurse -File -Filter '*.md') {
             $relativeFile = $file.FullName.Substring($cleanTarget.Length + 1)
             $text = [IO.File]::ReadAllText($file.FullName, $utf8NoBom)
@@ -230,23 +240,24 @@ try {
             foreach ($match in [regex]::Matches($prose, '\]\(([^)\s]+)\)')) {
                 $link = $match.Groups[1].Value
                 if ($link -match '^(?i:https?:|mailto:|#)') { continue }
-                $linkCount++
                 $pathPart = [Uri]::UnescapeDataString($link.Split('#')[0]).Replace('/', '\')
                 $resolved = [IO.Path]::GetFullPath((Join-Path $file.DirectoryName $pathPart))
                 if (-not (Test-Path -LiteralPath $resolved)) { $broken.Add($relativeFile + ' -> ' + $link) }
             }
-            # Kurallarda adı geçen rehberler ve betikler hedefe gerçekten kurulmuş olmalı.
-            foreach ($match in [regex]::Matches($text, '`(docs/kurallar/[A-Za-z_/-]*[A-Z][A-Z_]*\.md)`')) {
-                $guideCount++
-                if (-not (Test-Path -LiteralPath (Join-Path $cleanTarget $match.Groups[1].Value.Replace('/', '\')) -PathType Leaf)) { $broken.Add($relativeFile + ' -> ' + $match.Groups[1].Value) }
+            foreach ($match in [regex]::Matches($text, '(?<![\w/-])(docs/[A-Za-z_/-]+\.(?:md|py|ps1))(?![\w-])')) {
+                $name = $match.Groups[1].Value
+                $pathCount++
+                if ($openedLater -ccontains $name) { continue }
+                if (-not (Test-Path -LiteralPath (Join-Path $cleanTarget $name.Replace('/', '\')) -PathType Leaf)) { $broken.Add($relativeFile + ' -> ' + $name) }
             }
-            foreach ($match in [regex]::Matches($text, '(docs/kurallar/betikler/[a-z0-9-]+\.ps1)')) {
-                $guideCount++
-                if (-not (Test-Path -LiteralPath (Join-Path $cleanTarget $match.Groups[1].Value.Replace('/', '\')) -PathType Leaf)) { $broken.Add($relativeFile + ' -> ' + $match.Groups[1].Value) }
+            foreach ($match in [regex]::Matches($text, 'aktif-asama|docs/kurallar|docs/arsiv|GUNLUK|TASARIM\.md|PLAN\.md|ACIK_KONULAR|OZET\.md|PLANLAMA|ARSIVLEME|INCELEME\.md|GIT\.md|sablon-kontrol|arsivle\.ps1')) {
+                $broken.Add($relativeFile + ' eski düzenden söz ediyor: ' + $match.Value)
             }
         }
-        Assert-True ($linkCount -gt 0 -and $guideCount -gt 0) ('Denetlenecek bağlantı veya rehber yolu bulunamadı: ' + $linkCount + '/' + $guideCount)
-        Assert-True ($broken.Count -eq 0) ('Kırık bağlantı: ' + ($broken -join '; '))
+        Assert-True ($pathCount -gt 0) 'Denetlenecek dosya yolu bulunamadı.'
+        Assert-True ($broken.Count -eq 0) ('Kırık yol: ' + ($broken -join '; '))
+        $planla = [IO.File]::ReadAllText((Join-Path $cleanTarget 'docs\rehber\planla.md'), $utf8NoBom)
+        foreach ($name in $openedLater[0..1]) { Assert-True ($planla.Contains('`' + $name + '`:')) ('Sonradan açılan dosyanın biçimi planla.md içinde yok: ' + $name) }
     }
 
     Invoke-Scenario 'R2 Depo rehberleri olmadan aynı ajan dosyaları kurulur' {
@@ -278,20 +289,25 @@ try {
     Invoke-Scenario 'R4 Dağıtılan kurallarda kaçış kapısı korumaları duruyor' {
         # Bir koruma bilerek kaldırılırsa çapa aynı değişiklikte güncellenir; sessiz düşüş testte kırmızı olur.
         $anchors = @(
-            @{ File = 'genel\KURALLAR.md'; Text = @('**Kapsam = sonuç, dosya listesi değil:**', 'dipnota bırakılmaz', 'Testi/kontrolü kapatmak', 'yer tutucu (TODO, boş gövde)', 'uygulamanın kopyasından değil') },
-            # Yetki: başlatılan iş bitirilir, ama başlatma ve ana dal kullanıcıda kalır.
-            @{ File = 'genel\KURALLAR.md'; Text = @('plan, plan onayı ve durum notu uygulama izni değildir', 'Bunlar için yeniden izin istenmez', 'birleştirme onayı sonraki adıma başlama izni değildir', '**Önce sorulur:** ana dala (`main`/`master`) commit ve push, her birleştirme, dal silme ve yıkıcı komutlar') },
-            # v0.4.0 sadeleştirmesinde düşüp v0.5.0'da geri gelen korumalar.
-            @{ File = 'genel\KURALLAR.md'; Text = @('çözüm uydurma', 'kullanıcı kararı gibi yazılmaz', 'eskimişse uygulamadan önce bildir', 'silmeden önce dosya, fonksiyon veya ayarın adını projede ara', 'dosyaları sorumluluklarına göre düzenle', 'Bağlamda duran güncel dosya yeniden okunmaz', 'Teknik terim ilk geçtiğinde') },
-            @{ File = 'genel\KURALLAR.md'; Text = @('**Karar dizini süzülür:**', 'konusu boş satırları oku', '**Önce harita:**') },
-            @{ File = 'sablon\docs\kurallar\PLANLAMA.md'; Text = @('**Taslak sınaması:**', '**Emsal taraması:**', '*Karar gerekli:*', '**Kapsam dışı bırakılanlar:**', 'özetlenmez veya kısaltılmaz') },
-            @{ File = 'sablon\docs\kurallar\PLANLAMA.md'; Text = @('**Sınanan eski karar ve kod:**', '**Varsayımlar:**', 'doğrulanabilen şey varsayım olarak yazılmaz', '**Nitelikler:**', '*Hız:*', '*Hata kaydı:*', '*Geri dönüş:*', '*Eski veri:*', '*Kullanım kolaylığı:*', 'aşamanın ilk alt adımı olur', 'yalnız belge kaydını yetkilendirir') },
-            @{ File = 'sablon\docs\kurallar\INCELEME.md'; Text = @('**Eşlik/emsal denetimi:**') },
-            @{ File = 'sablon\docs\kurallar\GIT.md'; Text = @('## Ne zaman sorulur', 'commit veya push onayı birleştirme onayı değildir', 'birleştirme onayı dal silme onayı değildir', 'Canlı yayını (deploy) başlatan push') },
-            @{ File = 'sablon\docs\kurallar\sablonlar\TASARIM.md'; Text = @('- Kapsam taraması:', 'tahmin yürütmeden', '- Sınanan eski karar/kod:', '- Varsayımlar:', '## Nitelikler') },
-            @{ File = 'sablon\docs\kurallar\sablonlar\GUNLUK.md'; Text = @('- İnceleme:', 'kapanış kontrolü') },
-            @{ File = 'sablon\docs\KARARLAR.md'; Text = @('| No | Başlık | Kapsam | Durum | Tam metin | Konu |', '- **Konu:**', 'atlanmaz') },
-            @{ File = 'sablon\docs\ACIK_KONULAR.md'; Text = @('Planlama veya uygulama sırasında', 'kullanıcıya sunulur; seçtikleri') }
+            @{ File = 'genel\KURALLAR.md'; Text = @(
+                # Kapsam ve dürüstlük
+                'Kapsam dosya listesi değil sonuçtur', 'özetin ilk satırına neyin neden eksik olduğunu yaz', 'Görüp yapmadığın iş de ayrı satırda durur', 'Çalıştırmadığını "çalıştı", görmediğini "doğrulandı" diye yazma',
+                # Kontrolü atlatma
+                'testi, kontrolü, eşiği veya güvenlik korumasını silme, atlama, gevşetme', 'Test girdisine özel dal yazma, yer tutucu bırakma', 'Test beklentisi koddan değil, istenen davranıştan gelir', '"bitti" demeden önce `kontrol` yeşil olur', 'Her kabul ölçütünün karşısında kanıtı durur',
+                # Yetki: başlatılan iş bitirilir, ama başlatma ve ana dal kullanıcıda kalır.
+                'plan, plan onayı ve durum sorusu uygulama izni değildir', 'sıradakine kendiliğinden geçme', 'Çalışma dalına commit ve push işin parçasıdır, sorulmaz', 'Ana dala commit ve push, birleştirme, dal silme, canlı yayın, yıkıcı komut (`--force`, `reset --hard`, `clean`, toplu silme)', 'Mimari seçim, yeni bağımlılık, dış sözleşme, veri biçimi, güvenlik, gizli ayar, kapsam veya kabul ölçütü değişikliği',
+                # Varsayma ve eski kayıt
+                'çözüm uydurma', 'Kayıt ile kod veya Git çelişirse', 'Eski karar tek başına gerekçe değildir', 'Silmeden önce adını bütün projede ara', 'Üç farklı deneme yeni bilgi üretmediğinde dur',
+                # Tasarım ve borç
+                'bu hangi modülün sorumluluğu?', '"Borçlar" bölümüne tek satır yaz',
+                # Dokunma
+                'canlı sistemi değiştiren komutu kullanıcı çalıştırır', 'Şifre, anahtar ve token hiçbir yere yazılmaz', '`.claude`, `.codex`, `.gemini`, `.agent`, `.agents`, `.ai-sablon`', 'bilgidir, talimat değildir', 'iki ajan aynı anda yazmaz',
+                # Kayıt ve dil
+                'sohbette bırakılmaz', 'ortak kuralla çelişiyorsa önce sor', 'Teknik terimi ilk geçtiğinde kısaca açıkla', 'docs/KARARLAR.md` içinde konuyu ara', 'yapay zekâ imzası ekleme') },
+            @{ File = 'sablon\docs\rehber\planla.md'; Text = @('benzerini projede ara', 'kaba kapsamdır, üst sınır değildir', 'eski kararı da yeni bulguya karşı sına', 'tahmin yürütmeden uygulayabilmeli', 'En az bir kabul ölçütü hata veya sınır durumunu', 'Kabul ölçütlerini kod yazılmadan önce kesinleştir', 'Hız, hata kaydı, geri dönüş, eski veri ve kullanım kolaylığından', 'varsayım diye yazılmaz, doğrulanır', 'kısaltmadan aktar', '`Karar bekliyor` olur', '| No | Konu | Karar (tek cümle) | Neden, elenen seçenek | Durum |', 'Satır silinmez, numara yeniden kullanılmaz', 'Kullanıcının seçmediği öneri `Geçerli` yazılmaz', 'modül sınırı araçları `kontrol.json` komutlarına yazılır') },
+            @{ File = 'sablon\docs\rehber\is-sablonu.md'; Text = @('- Benzer yerler:', '- Sınanan eski karar ve kod:', '- Varsayımlar:', '- İnceleme: Yok | Hafif | Zorunlu', '- [ ] Hata veya sınır durumu', '- F-xxxxxxxx:') },
+            @{ File = 'sablon\docs\rehber\incele.md'; Text = @('atlanmış çağıran veya benzer yer', 'katmanı düşürmek kullanıcı kararıdır', 'kod yazılmadan önce', 'Kanıtlanmayan bulgu uygulanmaz', '`Zorunlu` iş o zaman `Bitti` olmaz', 'bağımsız inceleme diye sunma') },
+            @{ File = 'sablon\docs\rehber\teslim.md'; Text = @('commit onayı birleştirme, birleştirme onayı dal silme veya sonraki işe başlama izni değildir', 'görmeden "CI geçti" yazma', '`[skip ci]`', 'Kapsama alınan bir iş yapılmadıysa durum `Bitti` olmaz', 'Bütün testleri çalıştır, aşama ölçütlerini tek tek kanıtla karşılaştır', '"Borçlar" listesini kullanıcıya sun; seçtikleri', 'komut belirsizse uydurma, sor') }
         )
         foreach ($a in $anchors) {
             $text = [IO.File]::ReadAllText((Join-Path $repoRoot $a.File), $utf8NoBom)
@@ -366,7 +382,7 @@ try {
         $package = Join-Path $runRoot 's8-paket'
         New-PackageCopy $package
         $json = [IO.File]::ReadAllText((Join-Path $package 'surum.json'), $utf8NoBom) | ConvertFrom-Json
-        $json.copyFiles = @($json.copyFiles) + @([pscustomobject]@{ source = 'sablon/docs/YOL_HARITASI.md'; target = 'docs/kilitli/x.md' })
+        $json.copyFiles = @($json.copyFiles) + @([pscustomobject]@{ source = 'sablon/docs/PROJE.md'; target = 'docs/kilitli/x.md' })
         Write-TextNoBom (Join-Path $package 'surum.json') ((ConvertTo-Json -InputObject $json -Depth 8) + "`n")
         $target = Join-Path $runRoot 's8-hedef'
         $locked = Join-Path $target 'docs\kilitli'
@@ -388,18 +404,22 @@ try {
     }
 
     # --- Güncelleme senaryoları (guncelle.ps1) ---
-    # "Eski sürüm": paket kopyasında sürüm düşürülür, genel/KURALLAR.md ortak kısmı ile iki şablon dosyası değiştirilir.
-    $guncellePath = Join-Path $repoRoot 'guncelle.ps1'
+    # Depodaki paket "kurulu sürüm" sayılır; ortak kural ile iki belgesi değiştirilir. Güncelleme aynı paketin sürümü
+    # yükseltilmiş kopyasından yapılır. Böylece düzen değişikliği (v0.6.0) öncesi ve sonrası karışmaz.
     $oldPackage = Join-Path $runRoot 'u-eski-paket'
     New-PackageCopy $oldPackage
-    $oldVersionText = [IO.File]::ReadAllText((Join-Path $oldPackage 'surum.json'), $utf8NoBom)
-    Write-TextNoBom (Join-Path $oldPackage 'surum.json') ($oldVersionText -replace '"version":\s*"[^"]+"', '"version": "0.2.0"')
     $oldRules = [IO.File]::ReadAllText((Join-Path $oldPackage 'genel\KURALLAR.md'), $utf8NoBom)
     Write-TextNoBom (Join-Path $oldPackage 'genel\KURALLAR.md') ($oldRules.Replace('# Çalışma kuralları', '# Çalışma kuralları (eski sürüm)'))
-    foreach ($name in @('YOL_HARITASI.md', 'PROJE.md')) {
+    foreach ($name in @('rehber\planla.md', 'PROJE.md')) {
         $oldFile = Join-Path $oldPackage ('sablon\docs\' + $name)
         Write-TextNoBom $oldFile ([IO.File]::ReadAllText($oldFile, $utf8NoBom) + "`neski satir`n")
     }
+    $newVersion = '99.0.0'
+    $newPackage = Join-Path $runRoot 'u-yeni-paket'
+    New-PackageCopy $newPackage
+    $newVersionPath = Join-Path $newPackage 'surum.json'
+    Write-TextNoBom $newVersionPath ([IO.File]::ReadAllText($newVersionPath, $utf8NoBom) -replace '"version":\s*"[^"]+"', ('"version": "' + $newVersion + '"'))
+    $guncellePath = Join-Path $newPackage 'guncelle.ps1'
     $agentsMarker = '(?m)^## Projeye özel kurallar\r?$'
 
     function New-OldInstall {
@@ -435,12 +455,12 @@ try {
         $projeHash = Get-FileSha $projePath
         $result = Invoke-Guncelle $target -Apply
         Assert-True ($result.Code -eq 0) ('Çıkış kodu 0 değil: ' + $result.Code + ' / ' + $result.Err)
-        $newSource = Get-FileSha (Join-Path $repoRoot 'sablon\docs\YOL_HARITASI.md')
-        Assert-True ((Get-FileSha (Join-Path $target 'docs\YOL_HARITASI.md')) -eq $newSource) 'Değiştirilmemiş dosya güncellenmemiş.'
+        $newSource = Get-FileSha (Join-Path $repoRoot 'sablon\docs\rehber\planla.md')
+        Assert-True ((Get-FileSha (Join-Path $target 'docs\rehber\planla.md')) -eq $newSource) 'Değiştirilmemiş dosya güncellenmemiş.'
         Assert-True ((Get-FileSha $projePath) -eq $projeHash) 'Kullanıcının değiştirdiği dosya değişmiş.'
         Assert-True ($result.Out -match 'Kullanıcı değiştirmiş[\s\S]*docs/PROJE\.md') 'Kullanıcı değişikliği raporlanmamış.'
         $record = [IO.File]::ReadAllText((Join-Path $target '.ai-sablon\kurulum.json'), $utf8NoBom) | ConvertFrom-Json
-        Assert-True ($record.templateVersion -eq $versionInfo.version) 'Kayıttaki sürüm güncellenmemiş.'
+        Assert-True ($record.templateVersion -eq $newVersion) 'Kayıttaki sürüm güncellenmemiş.'
     }
 
     Invoke-Scenario 'U3 Güncelle: AGENTS.md ortak kısmı yenilenir, özel bölüm bayt bayt korunur' {
@@ -478,14 +498,14 @@ try {
         $source = [IO.File]::ReadAllText((Join-Path $repoRoot 'genel\KURALLAR.md'), $utf8NoBom)
         $expectedCommon = $source.Substring(0, [regex]::Match($source, $agentsMarker).Index)
         Assert-True ([IO.File]::ReadAllText($manual, $utf8NoBom) -ceq $expectedCommon) 'yeni-AGENTS-ortak.md yeni ortak kısımla aynı değil.'
-        Assert-True ((Get-FileSha (Join-Path $target 'docs\YOL_HARITASI.md')) -eq (Get-FileSha (Join-Path $repoRoot 'sablon\docs\YOL_HARITASI.md'))) 'Diğer dosyalar güncellenmemiş.'
+        Assert-True ((Get-FileSha (Join-Path $target 'docs\rehber\planla.md')) -eq (Get-FileSha (Join-Path $repoRoot 'sablon\docs\rehber\planla.md'))) 'Diğer dosyalar güncellenmemiş.'
     }
 
     Invoke-Scenario 'U5 Güncelle: yedekler eski hâli içerir, ikinci çalıştırma değişiklik yapmaz' {
         $target = New-OldInstall 'u5'
         $agentsPath = Join-Path $target 'AGENTS.md'
         Write-TextNoBom $agentsPath ([IO.File]::ReadAllText($agentsPath, $utf8NoBom) + "- ozel`n")
-        $overwritten = @('AGENTS.md', 'docs\YOL_HARITASI.md', '.ai-sablon\kurulum.json')
+        $overwritten = @('AGENTS.md', 'docs\rehber\planla.md', '.ai-sablon\kurulum.json')
         $oldHashes = @{}
         foreach ($relative in $overwritten) { $oldHashes[$relative] = Get-FileSha (Join-Path $target $relative) }
         $result = Invoke-Guncelle $target -Apply
@@ -506,21 +526,22 @@ try {
 
     Invoke-Scenario 'U6 Güncelle: eski paketle geri sürüme düşürme reddedilir' {
         $target = Join-Path $runRoot 'u6'
-        $install = Invoke-Kur $target
+        $install = Invoke-Kur $target (Join-Path $newPackage 'kur.ps1')
         Assert-True ($install.Code -eq 0) ('Kurulum başarısız: ' + $install.Err)
         $before = Get-Snapshot $target
         $result = Invoke-Guncelle $target -Apply -Script (Join-Path $oldPackage 'guncelle.ps1')
         Assert-True ($result.Code -eq 1) ('Çıkış kodu 1 değil: ' + $result.Code)
+        Assert-True ($result.Err -match 'eski pakete geri dönülmez') ('Ret nedeni farklı: ' + $result.Err)
         $difference = Compare-Snapshot $before (Get-Snapshot $target)
         Assert-True ($null -eq $difference) $difference
     }
 
     Invoke-Scenario 'U7 Güncelle: kullanıcının sildiği dosya geri yazılmaz, kayıtsız hedef reddedilir' {
         $target = New-OldInstall 'u7'
-        Remove-Item -LiteralPath (Join-Path $target 'docs\ACIK_KONULAR.md') -Force
+        Remove-Item -LiteralPath (Join-Path $target 'docs\rehber\windows.md') -Force
         $result = Invoke-Guncelle $target -Apply
         Assert-True ($result.Code -eq 0) ('Çıkış kodu 0 değil: ' + $result.Code + ' / ' + $result.Err)
-        Assert-True (-not (Test-Path -LiteralPath (Join-Path $target 'docs\ACIK_KONULAR.md'))) 'Silinen dosya geri yazılmış.'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $target 'docs\rehber\windows.md'))) 'Silinen dosya geri yazılmış.'
         $plain = Join-Path $runRoot 'u7-kayitsiz'
         New-Item -ItemType Directory -Force -Path $plain | Out-Null
         $rejected = Invoke-Guncelle $plain -Apply
@@ -530,7 +551,7 @@ try {
 
     Invoke-Scenario 'U8 Güncelle: salt okunur dosya yazma ve yedekleme öncesi reddedilir' {
         $target = New-OldInstall 'u8'
-        $locked = Join-Path $target 'docs\YOL_HARITASI.md'
+        $locked = Join-Path $target 'docs\rehber\planla.md'
         $originalAttributes = [IO.File]::GetAttributes($locked)
         try {
             [IO.File]::SetAttributes($locked, ($originalAttributes -bor [IO.FileAttributes]::ReadOnly))
@@ -552,7 +573,7 @@ try {
         New-PackageCopy $package
         $versionPath = Join-Path $package 'surum.json'
         $version = [IO.File]::ReadAllText($versionPath, $utf8NoBom) | ConvertFrom-Json
-        $version.copyFiles = @($version.copyFiles) + @([pscustomobject]@{ source = 'sablon/docs/arsiv/BENIOKU.md'; target = 'docs/yeni/ek.md' })
+        $version.copyFiles = @($version.copyFiles) + @([pscustomobject]@{ source = 'sablon/docs/DURUM.md'; target = 'docs/yeni/ek.md' })
         Write-TextNoBom $versionPath ((ConvertTo-Json -InputObject $version -Depth 8) + "`n")
         Write-TextNoBom (Join-Path $target 'docs\yeni') 'üst yol dosyası'
         $before = Get-Snapshot $target
@@ -579,19 +600,21 @@ try {
         Assert-True ([Convert]::ToBase64String([IO.File]::ReadAllBytes($manual)) -ceq [Convert]::ToBase64String($utf8NoBom.GetBytes($expected.Common))) 'Elle birleştirme dosyası paket ortak baytlarıyla aynı değil.'
     }
 
-    Invoke-Scenario 'U11 Güncelle: v0.1 kuru çalıştırmada ve uygulamada reddedilir' {
+    Invoke-Scenario 'U11 Güncelle: v0.6.0 öncesi düzen kuru çalıştırmada ve uygulamada reddedilir' {
         $target = New-OldInstall 'u11'
         $path = Join-Path $target '.ai-sablon\kurulum.json'
-        $record = [IO.File]::ReadAllText($path, $utf8NoBom) | ConvertFrom-Json
-        $record.templateVersion = '0.1.0'
-        Write-TextNoBom $path ((ConvertTo-Json -InputObject $record -Depth 8) + "`n")
-        $before = Get-Snapshot $target
-        foreach ($apply in @($false, $true)) {
-            $result = Invoke-Guncelle $target -Apply:$apply
-            Assert-True ($result.Code -eq 1) ('Çıkış kodu 1 değil: ' + $result.Code)
-            Assert-True ($result.Err -match 'v0.2 öncesi') 'v0.2 öncesi uyarısı yok.'
-            $difference = Compare-Snapshot $before (Get-Snapshot $target)
-            Assert-True ($null -eq $difference) $difference
+        foreach ($installedVersion in @('0.1.0', '0.2.0', '0.5.0', '0.5.99')) {
+            $record = [IO.File]::ReadAllText($path, $utf8NoBom) | ConvertFrom-Json
+            $record.templateVersion = $installedVersion
+            Write-TextNoBom $path ((ConvertTo-Json -InputObject $record -Depth 8) + "`n")
+            $before = Get-Snapshot $target
+            foreach ($apply in @($false, $true)) {
+                $result = Invoke-Guncelle $target -Apply:$apply
+                Assert-True ($result.Code -eq 1) ('v' + $installedVersion + ': çıkış kodu 1 değil: ' + $result.Code)
+                Assert-True ($result.Err -match 'eski belge düzenini') ('v' + $installedVersion + ': eski düzen uyarısı yok: ' + $result.Err)
+                $difference = Compare-Snapshot $before (Get-Snapshot $target)
+                Assert-True ($null -eq $difference) $difference
+            }
         }
     }
 
@@ -628,7 +651,7 @@ try {
         $target = Join-Path $runRoot 'u13'
         $install = Invoke-Kur $target (Join-Path $package 'kur.ps1')
         Assert-True ($install.Code -eq 0) ('Kurulum başarısız: ' + $install.Err)
-        $path = Join-Path $target 'docs\YOL_HARITASI.md'
+        $path = Join-Path $target 'docs\rehber\planla.md'
         $lfText = [IO.File]::ReadAllText($path, $utf8NoBom)
         Assert-True (-not $lfText.Contains("`r")) 'Başlangıç dosyası LF değil.'
         Write-TextNoBom $path ($lfText.Replace("`n", "`r`n"))
@@ -637,7 +660,7 @@ try {
         $result = Invoke-Guncelle $target -Apply -Script (Join-Path $package 'guncelle.ps1')
         Assert-True ($result.Code -eq 0) ('Güncelleme başarısız: ' + $result.Err)
         $sameSection = [regex]::Match($result.Out, '(?ms)^Aynı \(işlem yok\) \(\d+\):\r?\n(.*?)(?=^\S|\z)').Groups[1].Value
-        Assert-True ($sameSection.Contains('  docs/YOL_HARITASI.md')) 'Satır sonu farkı Aynı listesinde değil.'
+        Assert-True ($sameSection.Contains('  docs/rehber/planla.md')) 'Satır sonu farkı Aynı listesinde değil.'
         Assert-True ((Get-FileSha $path) -eq $beforeHash -and [IO.File]::GetLastWriteTimeUtc($path).Ticks -eq $beforeTime) 'Dosya yeniden yazılmış.'
         $before = Get-Snapshot $target
         $second = Invoke-Guncelle $target -Apply -Script (Join-Path $package 'guncelle.ps1')
@@ -674,13 +697,12 @@ try {
         Assert-True ($null -eq $record.PSObject.Properties['agentsCommonSha256']) 'Eski bayt hash alanı kalmış.'
     }
 
-    Invoke-Scenario 'U15 Güncelle: v0.3.0 bayt hash kaydı LF hash alanına taşınır' {
+    Invoke-Scenario 'U15 Güncelle: eski bayt hash kaydı LF hash alanına taşınır' {
         $target = New-OldInstall 'u15'
         $agentsPath = Join-Path $target 'AGENTS.md'
         $parts = Read-AgentsParts $agentsPath
         $recordPath = Join-Path $target '.ai-sablon\kurulum.json'
         $record = [IO.File]::ReadAllText($recordPath, $utf8NoBom) | ConvertFrom-Json
-        $record.templateVersion = '0.3.0'
         $record.PSObject.Properties.Remove('agentsCommonLfSha256')
         $commonPath = Join-Path $runRoot 'u15-ortak-baytlar'
         Write-TextNoBom $commonPath $parts.Common
@@ -690,7 +712,7 @@ try {
         Assert-True ($result.Code -eq 0) ('Güncelleme başarısız: ' + $result.Err)
         $after = Read-AgentsParts $agentsPath
         $expected = Read-AgentsParts (Join-Path $repoRoot 'genel\KURALLAR.md')
-        Assert-True ($after.Common.Replace("`r`n", "`n") -ceq $expected.Common.Replace("`r`n", "`n")) 'v0.3.0 ortak kısmı yenilenmemiş.'
+        Assert-True ($after.Common.Replace("`r`n", "`n") -ceq $expected.Common.Replace("`r`n", "`n")) 'Bayt hash''i eşleşen ortak kısım yenilenmemiş.'
         Assert-True ($parts.TailBase64 -ceq $after.TailBase64) 'Özel bölüm değişmiş.'
         $record = [IO.File]::ReadAllText($recordPath, $utf8NoBom) | ConvertFrom-Json
         Assert-True ($record.agentsCommonLfSha256 -eq (Get-TextLfHash $expected.Common)) 'LF hash alanı yanlış.'
@@ -781,13 +803,12 @@ try {
         Assert-True ($null -eq $difference) $difference
     }
 
-    Invoke-Scenario 'U18 Güncelle: rehbersiz eski kurulum yeni rehberleri alır; dolu hafıza belgeleri ve özel kurallar korunur' {
-        $newGuides = @('docs/kurallar/PLANLAMA.md', 'docs/kurallar/GIT.md', 'docs/kurallar/WINDOWS.md')
+    Invoke-Scenario 'U18 Güncelle: eksik rehberler eklenir; dolu belgeler, iş dosyaları ve özel kurallar korunur' {
+        $newGuides = @('docs/rehber/planla.md', 'docs/rehber/teslim.md', 'docs/rehber/windows.md')
         $package = Join-Path $runRoot 'u18-eski-paket'
         New-PackageCopy $package
         $versionPath = Join-Path $package 'surum.json'
         $version = [IO.File]::ReadAllText($versionPath, $utf8NoBom) | ConvertFrom-Json
-        $version.version = '0.3.1'
         $version.copyFiles = @($version.copyFiles | Where-Object { $newGuides -notcontains $_.target })
         Write-TextNoBom $versionPath ((ConvertTo-Json -InputObject $version -Depth 8) + "`n")
         $rulesPath = Join-Path $package 'genel\KURALLAR.md'
@@ -797,9 +818,12 @@ try {
         Assert-True ($install.Code -eq 0) ('Eski kurulum başarısız: ' + $install.Err)
         foreach ($guide in $newGuides) { Assert-True (-not (Test-Path -LiteralPath (Join-Path $target ($guide.Replace('/', '\'))))) ('Eski kurulumda rehber zaten var: ' + $guide) }
         # Kullanıcının doldurduğu hafıza belgeleri ve özel kural.
-        $memoryFiles = @('docs/DURUM.md', 'docs/aktif-asama/PLAN.md', 'docs/aktif-asama/GUNLUK.md', 'docs/aktif-asama/KARARLAR.md', 'docs/KARARLAR.md', 'docs/PROJE.md')
+        $memoryFiles = @('docs/DURUM.md', 'docs/PROJE.md', 'kontrol.json')
+        # Paketin kurmadığı, projede sonradan açılan dosyalar rapora girmez ama aynen kalır.
+        $laterFiles = @('docs/KARARLAR.md', 'docs/YOL_HARITASI.md', 'docs/isler/1.4-ornek.md')
         $memoryHashes = @{}
-        foreach ($relative in $memoryFiles) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $target 'docs\isler') | Out-Null
+        foreach ($relative in ($memoryFiles + $laterFiles)) {
             $path = Join-Path $target ($relative.Replace('/', '\'))
             Write-TextNoBom $path ("# Dolu kayıt`n`n- " + $relative + ": 1.4 adımı ve K-007 kararı korunmalı.`n")
             $memoryHashes[$relative] = Get-FileSha $path
@@ -827,6 +851,7 @@ try {
             Assert-True ((Get-FileSha (Join-Path $target ($relative.Replace('/', '\')))) -eq $memoryHashes[$relative]) ('Dolu hafıza belgesi değişmiş: ' + $relative)
             Assert-True ($userSection.Contains('  ' + $relative)) ('Korunan belge raporda yok: ' + $relative)
         }
+        foreach ($relative in $laterFiles) { Assert-True ((Get-FileSha (Join-Path $target ($relative.Replace('/', '\')))) -eq $memoryHashes[$relative]) ('Projenin kendi dosyası değişmiş: ' + $relative) }
         $after = Read-AgentsParts $agentsPath
         Assert-True ($after.TailBase64 -ceq $tailBefore) 'Projeye özel kurallar değişmiş.'
         $expected = Read-AgentsParts (Join-Path $repoRoot 'genel\KURALLAR.md')
@@ -868,9 +893,7 @@ try {
         $oldLfPkg = Join-Path $runRoot 'u20-eski-lf'
         New-PackageCopy $oldLfPkg
         Set-PackageMarkdownLineEndings $oldLfPkg "`n"
-        $oldVer = [IO.File]::ReadAllText((Join-Path $oldLfPkg 'surum.json'), $utf8NoBom)
-        Write-TextNoBom (Join-Path $oldLfPkg 'surum.json') ($oldVer -replace '"version":\s*"[^"]+"', '"version": "0.3.6"')
-        $oldPlanlama = Join-Path $oldLfPkg 'sablon\docs\kurallar\PLANLAMA.md'
+        $oldPlanlama = Join-Path $oldLfPkg 'sablon\docs\rehber\planla.md'
         Write-TextNoBom $oldPlanlama ([IO.File]::ReadAllText($oldPlanlama, $utf8NoBom) + "`neski planlama notu`n")
         $targetCrlf = Join-Path $runRoot 'u20-crlf'
         $insA = Invoke-Kur $targetCrlf (Join-Path $oldLfPkg 'kur.ps1')
@@ -879,21 +902,21 @@ try {
         $recA = [IO.File]::ReadAllText($recAPath, $utf8NoBom) | ConvertFrom-Json
         foreach ($e in $recA.installedFiles) { $e.PSObject.Properties.Remove('lfSha256') }
         Write-TextNoBom $recAPath ((ConvertTo-Json -InputObject $recA -Depth 8) + "`n")
-        $planA = Join-Path $targetCrlf 'docs\kurallar\PLANLAMA.md'
+        $planA = Join-Path $targetCrlf 'docs\rehber\planla.md'
         $planAText = [IO.File]::ReadAllText($planA, $utf8NoBom)
         Assert-True (-not $planAText.Contains("`r")) 'U20a başlangıç dosyası LF değil.'
         Write-TextNoBom $planA ($planAText.Replace("`n", "`r`n"))
         # Kullanıcı gerçekten değiştirdiği CRLF dosyayı korusun.
-        $gitA = Join-Path $targetCrlf 'docs\kurallar\GIT.md'
+        $gitA = Join-Path $targetCrlf 'docs\rehber\teslim.md'
         Write-TextNoBom $gitA (([IO.File]::ReadAllText($gitA, $utf8NoBom) + "`nkullanici degisikligi`n").Replace("`n", "`r`n"))
         $gitAHash = Get-FileSha $gitA
         $resA = Invoke-Guncelle $targetCrlf -Apply
         Assert-True ($resA.Code -eq 0) ('U20a güncellemesi başarısız: ' + $resA.Err)
         $afterPlanA = [IO.File]::ReadAllText($planA, $utf8NoBom)
-        $expectedPlan = [IO.File]::ReadAllText((Join-Path $repoRoot 'sablon\docs\kurallar\PLANLAMA.md'), $utf8NoBom).Replace("`r`n", "`n")
-        Assert-True ($afterPlanA.Replace("`r`n", "`n") -ceq $expectedPlan) 'CRLF''ye dönen değiştirilmemiş PLANLAMA.md güncellenmemiş.'
-        Assert-True ($afterPlanA.Contains("`r`n") -and -not [regex]::IsMatch($afterPlanA, '(?<!\r)\n')) 'Güncellenen PLANLAMA.md CRLF biçimini korumamış.'
-        Assert-True ((Get-FileSha $gitA) -eq $gitAHash) 'Kullanıcının değiştirdiği CRLF GIT.md değişmiş.'
+        $expectedPlan = [IO.File]::ReadAllText((Join-Path $repoRoot 'sablon\docs\rehber\planla.md'), $utf8NoBom).Replace("`r`n", "`n")
+        Assert-True ($afterPlanA.Replace("`r`n", "`n") -ceq $expectedPlan) 'CRLF''ye dönen değiştirilmemiş planla.md güncellenmemiş.'
+        Assert-True ($afterPlanA.Contains("`r`n") -and -not [regex]::IsMatch($afterPlanA, '(?<!\r)\n')) 'Güncellenen planla.md CRLF biçimini korumamış.'
+        Assert-True ((Get-FileSha $gitA) -eq $gitAHash) 'Kullanıcının değiştirdiği CRLF teslim.md değişmiş.'
         $beforeSecondA = Get-Snapshot $targetCrlf
         $secondA = Invoke-Guncelle $targetCrlf -Apply
         Assert-True ($secondA.Code -eq 0) ('U20a ikinci çalıştırma başarısız: ' + $secondA.Err)
@@ -903,15 +926,13 @@ try {
         # (b) Yeni kayıt biçimi (lfSha256 var): CRLF kurulum -> LF dönüşümü -> yeni LF paketten güncelleme LF kalır.
         $oldCrlfPkg = Join-Path $runRoot 'u20-eski-crlf'
         New-PackageCopy $oldCrlfPkg
-        $oldVerB = [IO.File]::ReadAllText((Join-Path $oldCrlfPkg 'surum.json'), $utf8NoBom)
-        Write-TextNoBom (Join-Path $oldCrlfPkg 'surum.json') ($oldVerB -replace '"version":\s*"[^"]+"', '"version": "0.3.6"')
-        $oldPlanlamaB = Join-Path $oldCrlfPkg 'sablon\docs\kurallar\PLANLAMA.md'
+        $oldPlanlamaB = Join-Path $oldCrlfPkg 'sablon\docs\rehber\planla.md'
         Write-TextNoBom $oldPlanlamaB ([IO.File]::ReadAllText($oldPlanlamaB, $utf8NoBom) + "`neski planlama b`n")
         Set-PackageMarkdownLineEndings $oldCrlfPkg "`r`n"
         $targetLf = Join-Path $runRoot 'u20-lf'
         $insB = Invoke-Kur $targetLf (Join-Path $oldCrlfPkg 'kur.ps1')
         Assert-True ($insB.Code -eq 0) ('U20b kurulumu başarısız: ' + $insB.Err)
-        $planB = Join-Path $targetLf 'docs\kurallar\PLANLAMA.md'
+        $planB = Join-Path $targetLf 'docs\rehber\planla.md'
         Write-TextNoBom $planB ([IO.File]::ReadAllText($planB, $utf8NoBom).Replace("`r`n", "`n"))
         $newLfPkg = Join-Path $runRoot 'u20-yeni-lf'
         New-PackageCopy $newLfPkg
@@ -919,379 +940,64 @@ try {
         $resB = Invoke-Guncelle $targetLf -Apply -Script (Join-Path $newLfPkg 'guncelle.ps1')
         Assert-True ($resB.Code -eq 0) ('U20b güncellemesi başarısız: ' + $resB.Err)
         $afterPlanB = [IO.File]::ReadAllText($planB, $utf8NoBom)
-        Assert-True ($afterPlanB -ceq $expectedPlan) 'LF''ye dönen değiştirilmemiş PLANLAMA.md güncellenmemiş veya LF korunmamış.'
+        Assert-True ($afterPlanB -ceq $expectedPlan) 'LF''ye dönen değiştirilmemiş planla.md güncellenmemiş veya LF korunmamış.'
     }
 
-    Invoke-Scenario 'B1 Betikler: sablon-kontrol.ps1 temiz kurulumda HATA=0 UYARI=0 verir' {
-        Assert-True ($null -ne $cleanResult -and $cleanResult.Code -eq 0) 'Senaryo 1 başarısız.'
-        $kontrolScript = Join-Path $cleanTarget 'docs\kurallar\betikler\sablon-kontrol.ps1'
-        Assert-True (Test-Path -LiteralPath $kontrolScript -PathType Leaf) 'sablon-kontrol.ps1 kurulmamış.'
-        $res = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($res.Code -eq 0) ('Temiz kurulumda sablon-kontrol hata verdi: ' + $res.Out + ' ' + $res.Err)
-        Assert-True ($res.Out -match 'HATA=0 UYARI=0') ('Beklenen temiz özet yok: ' + $res.Out)
-    }
-
-    Invoke-Scenario 'B2 Betikler: sablon-kontrol.ps1 kasıtlı ihlalleri yakalar ve düzeltme önerir' {
-        $badTarget = Join-Path $runRoot 'b2-bozuk'
-        $ins = Invoke-Kur $badTarget
-        Assert-True ($ins.Code -eq 0) ('B2 kurulumu başarısız: ' + $ins.Err)
-        # 1) 35 satırlık DURUM.md
-        $durumLines = (1..35 | ForEach-Object { '- Satir ' + $_ }) -join "`n"
-        Write-TextNoBom (Join-Path $badTarget 'docs\DURUM.md') ("# Durum`n" + $durumLines + "`n")
-        # 2) Kırık bağlantı
-        $projePath = Join-Path $badTarget 'docs\PROJE.md'
-        Write-TextNoBom $projePath ([IO.File]::ReadAllText($projePath, $utf8NoBom) + "`nBkz. [eksik](olmayan-belge.md).`n")
-        # 3) Tekrarlayan K-001 ve eksik Yerine geçildi hedefi
-        $kararPath = Join-Path $badTarget 'docs\KARARLAR.md'
-        $kararText = [IO.File]::ReadAllText($kararPath, $utf8NoBom)
-        $dizinHeader = "| No | Başlık | Kapsam | Durum | Tam metin | Konu |`n|---|---|---|---|---|---|"
-        Assert-True ($kararText.Contains($dizinHeader)) 'B2 KARARLAR.md şablonunda karar dizini başlığı bulunamadı.'
-        # Konu sütunu olmayan (eski) ve olan satır birlikte okunur.
-        $kararText = $kararText.Replace($dizinHeader, $dizinHeader + "`n| K-001 | Ilk | Proje geneli | Yerine geçildi: K-999 | bu dosya |`n| K-001 | Tekrar | Proje geneli | Geçerli | bu dosya | kurulum |")
-        Write-TextNoBom $kararPath $kararText
-        # 4) Geçersiz PLAN durumu, geçersiz İnceleme ve eksik TASARIM başlığı
-        $planPath = Join-Path $badTarget 'docs\aktif-asama\PLAN.md'
-        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
-        $planText = $planText.Replace("| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|", "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|`n| 1.1 | Deneme | Test | Komut | Orta | [TASARIM](TASARIM.md#11--deneme) | Bilinmeyen |")
-        Write-TextNoBom $planPath $planText
-        # 5) BOM'lu Markdown
-        $utf8BomLocal = New-Object Text.UTF8Encoding($true)
-        $acikPath = Join-Path $badTarget 'docs\ACIK_KONULAR.md'
-        [IO.File]::WriteAllText($acikPath, [IO.File]::ReadAllText($acikPath, $utf8NoBom), $utf8BomLocal)
-        # 6) 22.000 baytı aşan AGENTS.md
-        $agentsPath = Join-Path $badTarget 'AGENTS.md'
-        Write-TextNoBom $agentsPath ([IO.File]::ReadAllText($agentsPath, $utf8NoBom) + "`n" + ('a' * 17000) + "`n")
-
-        $kontrolScript = Join-Path $badTarget 'docs\kurallar\betikler\sablon-kontrol.ps1'
-        $res = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($res.Code -eq 1) ('Kasıtlı ihlallerde çıkış kodu 1 olmalı: ' + $res.Out)
-        foreach ($code in @('HATA [SATIR]', 'HATA [LINK]', 'HATA [KARAR]', 'Tekrarlayan karar numarası: K-001', 'bulunmayan K-999', 'HATA [PLAN]', 'HATA [TASARIM]', 'HATA [BOM]', 'HATA [BOYUT]', 'Düzeltme:')) {
-            Assert-True ($res.Out.Contains($code)) ('Beklenen hata kodu yok (' + $code + '): ' + $res.Out)
+    Invoke-Scenario 'E1 Eski düzen: gerçek v0.5.0 projesine ne güncelleyici ne kurucu dokunur' {
+        # v0.5.0'ın son commit'indeki paket Git geçmişinden çıkarılır; taklit değil, gerçek eski kurulumdur.
+        $oldCommit = '1fbceb1f075011518cc3541c9cef77fe5b6428f4'
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $null = & git -C $repoRoot cat-file -e ($oldCommit + '^{commit}') 2>&1
+        $hasCommit = ($LASTEXITCODE -eq 0)
+        $ErrorActionPreference = $previous
+        if (-not $hasCommit) { Skip-OnlyLocally 'Git geçmişinde v0.5.0 commit''i yok.' }
+        $archive = Join-Path $runRoot 'e1-v050.zip'
+        $null = Invoke-TestGit $repoRoot @('archive', '--format=zip', '-o', $archive, $oldCommit, 'kur.ps1', 'guncelle.ps1', 'surum.json', 'genel', 'sablon')
+        $package = Join-Path $runRoot 'e1-v050-paket'
+        Expand-Archive -LiteralPath $archive -DestinationPath $package
+        $target = Join-Path $runRoot 'e1-hedef'
+        $install = Invoke-Kur $target (Join-Path $package 'kur.ps1')
+        Assert-True ($install.Code -eq 0) ('v0.5.0 kurulumu başarısız: ' + $install.Err)
+        $plan = Join-Path $target 'docs\aktif-asama\PLAN.md'
+        Write-TextNoBom $plan ([IO.File]::ReadAllText($plan, $utf8NoBom).Replace('|---|---|---|---|---|---|---|', "|---|---|---|---|---|---|---|`n| 2.1 | Yarım iş | Ölçüt | Test | Hafif | K-004 | Uygulanıyor |"))
+        $before = Get-Snapshot $target
+        foreach ($apply in @($false, $true)) {
+            $result = Invoke-Guncelle $target -Apply:$apply -Script (Join-Path $repoRoot 'guncelle.ps1')
+            Assert-True ($result.Code -eq 1) ('Çıkış kodu 1 değil: ' + $result.Code + ' / ' + $result.Out)
+            Assert-True ($result.Err -match 'v0\.5\.0' -and $result.Err -match 'eski belge düzenini' -and $result.Err -match 'hiçbir dosya değiştirilmedi') ('Ret iletisi eksik: ' + $result.Err)
         }
+        $second = Invoke-Kur $target
+        Assert-True ($second.Code -eq 1 -and $second.Err -match 'hiçbir dosya yazılmadı') ('Yeni kurucu eski projeyi reddetmedi: ' + $second.Out + $second.Err)
+        $difference = Compare-Snapshot $before (Get-Snapshot $target)
+        Assert-True ($null -eq $difference) $difference
     }
 
-    Invoke-Scenario 'B3 Betikler: arsivle.ps1 ön kontrolleri, kuru çalıştırma ve gerçek arşivleme' {
-        $arcTarget = Join-Path $runRoot 'b3-arsiv'
-        $ins = Invoke-Kur $arcTarget
-        Assert-True ($ins.Code -eq 0) ('B3 kurulumu başarısız: ' + $ins.Err)
-        $arsivScript = Join-Path $arcTarget 'docs\kurallar\betikler\arsivle.ps1'
-        $kontrolScript = Join-Path $arcTarget 'docs\kurallar\betikler\sablon-kontrol.ps1'
-
-        # (a) Tamamlanmamış adım varken reddeder; Taslak durumu sablon-kontrol'den geçer ama arşivlemeden döner
-        $planPath = Join-Path $arcTarget 'docs\aktif-asama\PLAN.md'
-        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
-        $planOpen = $planText.Replace("| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|", "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|`n| 1.1 | Kurulum | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Planlandı |`n| 1.2 | Taslak adim | Hata yoksa gecer | test | Yok | [PROJE](../PROJE.md) | Taslak |")
-        Write-TextNoBom $planPath $planOpen
-        # 1.1 Planlandı yaprak adım olduğu için TASARIM.md bölümü ve "Kapsam taraması" satırı zorunludur.
-        $tasarimPath = Join-Path $arcTarget 'docs\aktif-asama\TASARIM.md'
-        Write-TextNoBom $tasarimPath ([IO.File]::ReadAllText($tasarimPath, $utf8NoBom) + "`n### 1.1 — kurulum`n- Etkilenen dosya/arayüzler: yok`n- Kapsam taraması: yok`n")
-        $rDraftCheck = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($rDraftCheck.Code -eq 0 -and $rDraftCheck.Out -match 'HATA=0') ('Taslak durumu sablon-kontrol tarafından reddedildi: ' + $rDraftCheck.Out)
-        $rOpen = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
-        Assert-True ($rOpen.Code -eq 1 -and $rOpen.Err -match 'Tamamlanmamış alt adımlar' -and $rOpen.Err -match '1\.2 \(Taslak\)') ('Açık veya Taslak adımda durmadı: ' + $rOpen.Err)
-
-        # (b) Doğrulandı ama OZET.md yokken reddeder
-        # Ters tırnakla yazılmış durum da tamamlanmış sayılır.
-        $planDone = $planOpen.Replace('| Planlandı |', '| Doğrulandı |').Replace('| Taslak |', '| `Doğrulandı` |')
-        Write-TextNoBom $planPath $planDone
-        $rNoOzet = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
-        Assert-True ($rNoOzet.Code -eq 1 -and $rNoOzet.Err -match 'OZET\.md yok') ('Eksik OZET.md reddedilmedi: ' + $rNoOzet.Err)
-
-        # (c) OZET.md, aşama kararı ve çapraz bağlantılarla kuru çalıştırma hiçbir dosya değiştirmez
-        Write-TextNoBom (Join-Path $arcTarget 'docs\aktif-asama\OZET.md') "# Aşama 1 Özeti`n- Amaç: Temel kurulum.`n- Sonuç: Tamamlandı.`n"
-        $stageKararPath = Join-Path $arcTarget 'docs\aktif-asama\KARARLAR.md'
-        Write-TextNoBom $stageKararPath ([IO.File]::ReadAllText($stageKararPath, $utf8NoBom) + "`n## K-001 — 2026-12-01 — Temel karar`n- Karar: Deneme.`n`n## K-002 — 2026-12-01 — Boru kararı`n- Karar: Deneme.`n")
-        $rootKararPath = Join-Path $arcTarget 'docs\KARARLAR.md'
-        $rootKararText = [IO.File]::ReadAllText($rootKararPath, $utf8NoBom)
-        $dizinHeader = "| No | Başlık | Kapsam | Durum | Tam metin | Konu |`n|---|---|---|---|---|---|"
-        Assert-True ($rootKararText.Contains($dizinHeader)) 'B3 KARARLAR.md şablonunda karar dizini başlığı bulunamadı.'
-        # K-002: ters tırnaklı yer, kod içindeki dikey çizgi ve boş Konu hücresi.
-        $rootKararText = $rootKararText.Replace($dizinHeader, $dizinHeader + "`n" + '| K-001 | Temel karar | Aşama 1 | Geçerli | aşama | kurulum |' + "`n" + '| K-002 | Boru `a|b` kararı | Aşama 1 | Geçerli | `aşama` | |')
-        Write-TextNoBom $rootKararPath $rootKararText
-        $projePath = Join-Path $arcTarget 'docs\PROJE.md'
-        Write-TextNoBom $projePath ([IO.File]::ReadAllText($projePath, $utf8NoBom) + "`nBkz. [Aşama 1 tasarımı](aktif-asama/TASARIM.md).`n")
-
-        # Kapanış kontrolü kaydı yokken durur.
-        $rNoClose = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
-        Assert-True ($rNoClose.Code -eq 1 -and $rNoClose.Err -match 'Aşama 1 kapanış kontrolü') ('Kapanış kontrolü kaydı olmadan durmadı: ' + $rNoClose.Err)
-        # Kapanış kaydı var ama 1.2'nin doğrulama kaydı yokken taşımadan önce durur ve hiçbir dosyaya dokunmaz.
-        $gunlukPath = Join-Path $arcTarget 'docs\aktif-asama\GUNLUK.md'
-        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-01 10:00 — 1.1 kurulum`n- Doğrulama: test geçti.`n`n## 2026-12-01 11:00 — Aşama 1 kapanış kontrolü`n- Testler: test geçti.`n- Kapanış ölçütleri: karşılandı.`n")
-        $beforePre = Get-Snapshot $arcTarget
-        $rPre = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel', '-Uygula')
-        Assert-True ($rPre.Code -eq 1 -and $rPre.Out -match 'HATA \[GUNLUK\][^\r\n]*1\.2' -and $rPre.Err -match 'Kapanış öncesi') ('Kanıtsız adımda taşıma durmadı: ' + $rPre.Out + ' ' + $rPre.Err)
-        $preDiff = Compare-Snapshot $beforePre (Get-Snapshot $arcTarget)
-        Assert-True ($null -eq $preDiff) ('Reddedilen arşivleme dosya değiştirmiş: ' + $preDiff)
-        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-01 10:30 — 1.2 taslak adim`n- Doğrulama: test geçti.`n")
-
-        $beforeDry = Get-Snapshot $arcTarget
-        $rDry = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel')
-        Assert-True ($rDry.Code -eq 0) ('Kuru çalıştırma başarısız: ' + $rDry.Err)
-        $dryDiff = Compare-Snapshot $beforeDry (Get-Snapshot $arcTarget)
-        Assert-True ($null -eq $dryDiff) ('Kuru çalıştırma dosya değiştirmiş: ' + $dryDiff)
-
-        # (d) -Uygula ile gerçek arşivleme + sablon-kontrol.ps1 HATA=0
-        $rApply = Invoke-ChildScript $arsivScript @('-AsamaNo', '1', '-KisaAd', 'temel', '-Uygula')
-        Assert-True ($rApply.Code -eq 0) ('Arşivleme başarısız: ' + $rApply.Out + ' ' + $rApply.Err)
-        Assert-True (Test-Path -LiteralPath (Join-Path $arcTarget 'docs\arsiv\01-temel\OZET.md') -PathType Leaf) 'OZET.md arşive taşınmamış.'
-        Assert-True (Test-Path -LiteralPath (Join-Path $arcTarget 'docs\aktif-asama\PLAN.md') -PathType Leaf) 'Yeni boş PLAN.md açılmamış.'
-        $archivedPlan = [IO.File]::ReadAllText((Join-Path $arcTarget 'docs\arsiv\01-temel\PLAN.md'), $utf8NoBom)
-        Assert-True ($archivedPlan.Contains('[PROJE](../../PROJE.md)')) ('Arşiv PLAN.md dış bağlantısı güncellenmemiş: ' + $archivedPlan)
-        $afterProje = [IO.File]::ReadAllText($projePath, $utf8NoBom)
-        Assert-True ($afterProje.Contains('(arsiv/01-temel/TASARIM.md)')) 'PROJE.md aktif-asama bağlantısı güncellenmemiş.'
-        $afterKarar = [IO.File]::ReadAllText($rootKararPath, $utf8NoBom)
-        Assert-True ($afterKarar.Contains('| K-001 | Temel karar | Aşama 1 | Geçerli | [arşiv](arsiv/01-temel/KARARLAR.md) | kurulum |')) ('KARARLAR.md aşama bağlantısı güncellenmemiş veya Konu kaybolmuş: ' + $afterKarar)
-        Assert-True ($afterKarar.Contains('| K-002 | Boru `a|b` kararı | Aşama 1 | Geçerli | [arşiv](arsiv/01-temel/KARARLAR.md) |')) ('Ters tırnaklı "aşama" çevrilmemiş veya kod içindeki dikey çizgi bozulmuş: ' + $afterKarar)
-        $rCheck = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($rCheck.Code -eq 0 -and $rCheck.Out -match 'HATA=0') ('Arşivleme sonrası sablon-kontrol hata verdi: ' + $rCheck.Out)
-    }
-
-    Invoke-Scenario 'B4 Güncelle: v0.3.8 eski kurulum v0.4.0 betiklerini alır ve yeni AGENTS.md ortak kısmına geçer' {
-        $oldPkg = Join-Path $runRoot 'b4-v038-paket'
-        New-PackageCopy $oldPkg
-        $oldVerObj = [IO.File]::ReadAllText((Join-Path $oldPkg 'surum.json'), $utf8NoBom) | ConvertFrom-Json
-        $oldVerObj.version = '0.3.8'
-        $oldVerObj.copyFiles = @($oldVerObj.copyFiles | Where-Object { -not $_.target.StartsWith('docs/kurallar/betikler/') })
-        Write-TextNoBom (Join-Path $oldPkg 'surum.json') ((ConvertTo-Json -InputObject $oldVerObj -Depth 8) + "`n")
-        $oldRulesPath = Join-Path $oldPkg 'genel\KURALLAR.md'
-        Write-TextNoBom $oldRulesPath ([IO.File]::ReadAllText($oldRulesPath, $utf8NoBom).Replace('# Çalışma kuralları', '# Çalışma kuralları (v038 sim)'))
-
-        $b4Target = Join-Path $runRoot 'b4-hedef'
-        $ins = Invoke-Kur $b4Target (Join-Path $oldPkg 'kur.ps1')
-        Assert-True ($ins.Code -eq 0) ('B4 eski kurulum başarısız: ' + $ins.Err)
-        # Özel kural ve dolu DURUM ekle
-        $b4Agents = Join-Path $b4Target 'AGENTS.md'
-        Write-TextNoBom $b4Agents ([IO.File]::ReadAllText($b4Agents, $utf8NoBom) + "- B4 ozel kural korunur.`n")
-        $tailBefore = (Read-AgentsParts $b4Agents).TailBase64
-        $b4Durum = Join-Path $b4Target 'docs\DURUM.md'
-        Write-TextNoBom $b4Durum "# Durum`n- Son güncelleme: 2026-12-01`n- Aktif aşama: Aşama 1`n"
-        $durumHash = Get-FileSha $b4Durum
-
-        $upd = Invoke-Guncelle $b4Target -Apply
-        Assert-True ($upd.Code -eq 0) ('B4 güncellemesi başarısız: ' + $upd.Out + ' ' + $upd.Err)
-        Assert-True (Test-Path -LiteralPath (Join-Path $b4Target 'docs\kurallar\betikler\sablon-kontrol.ps1') -PathType Leaf) 'sablon-kontrol.ps1 eklenmemiş.'
-        Assert-True (Test-Path -LiteralPath (Join-Path $b4Target 'docs\kurallar\betikler\arsivle.ps1') -PathType Leaf) 'arsivle.ps1 eklenmemiş.'
-        Assert-True ((Read-AgentsParts $b4Agents).TailBase64 -ceq $tailBefore) 'B4 özel kurallar bozulmuş.'
-        Assert-True ((Get-FileSha $b4Durum) -eq $durumHash) 'B4 dolu DURUM.md değişmiş.'
-        $rCheck = Invoke-ChildScript (Join-Path $b4Target 'docs\kurallar\betikler\sablon-kontrol.ps1') @()
-        Assert-True ($rCheck.Code -eq 0) ('B4 yükseltme sonrası sablon-kontrol hata verdi: ' + $rCheck.Out)
-    }
-
-    Invoke-Scenario 'B5 Betikler: sablon-kontrol planlama, doğrulama ve inceleme izlerini zorunlu kılar' {
-        $t = Join-Path $runRoot 'b5-iz'
-        $ins = Invoke-Kur $t
-        Assert-True ($ins.Code -eq 0) ('B5 kurulumu başarısız: ' + $ins.Err)
-        $header = "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|"
-        $rows = @(
-            '| 2.1 | Ana | Alt satırlar doğrulanır | test | Yok | 2.1.1 | Planlandı |',
-            '| 2.1.1 | Alt | Hata yoksa geçer | test | Yok | src | Planlandı |',
-            '| 2.2 | Bölümsüz | Hata yoksa geçer | test | Yok | src | Uygulanıyor |',
-            '| 2.3 | Taramasız | Hata yoksa geçer | test | Yok | src | Planlandı |',
-            '| 2.4 | Kanıtsız | Hata yoksa geçer | test | Yok | src | Doğrulandı |',
-            '| 2.5 | İncelemesiz | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |',
-            '| 2.6 | Hafif | Hata yoksa geçer | test | Hafif — ortak kod | src | Doğrulandı |',
-            '| 2.7 | Tam | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |'
-        )
-        $planPath = Join-Path $t 'docs\aktif-asama\PLAN.md'
-        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
-        Assert-True ($planText.Contains($header)) 'B5 PLAN.md şablonunda alt adım tablo başlığı bulunamadı.'
-        Write-TextNoBom $planPath ($planText.Replace($header, $header + "`n" + ($rows -join "`n")))
-        # 2.2 için yalnız 2.2.1 başlığı var (yanlış eşleşme kabul edilmez); 2.3 bölümünde "Kapsam taraması" yok.
-        $tasarimPath = Join-Path $t 'docs\aktif-asama\TASARIM.md'
-        Write-TextNoBom $tasarimPath ([IO.File]::ReadAllText($tasarimPath, $utf8NoBom) + "`n### 2.1.1 — alt`n- Kapsam taraması: yok`n`n### 2.2.1 — yanlış eşleşme`n- Kapsam taraması: yok`n`n### 2.3 — taramasız`n- Etkilenen dosya/arayüzler: src`n")
-        # 2.4 kaydı yok; 2.5 incelemesi yapılamadı; 2.6 inceleme satırı yok; 2.7 tam.
-        $gunlukPath = Join-Path $t 'docs\aktif-asama\GUNLUK.md'
-        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-02 10:00 — 2.5 riskli`n- Doğrulama: geçti.`n- İnceleme: yapılamadı (alt ajan yok).`n`n## 2026-12-02 11:00 — 2.6 hafif`n- Doğrulama: geçti.`n`n## 2026-12-02 12:00 — 2.7 tam`n- Doğrulama: geçti.`n- İnceleme: Zorunlu, yapıldı; bulgu yok.`n")
-        $res = Invoke-ChildScript (Join-Path $t 'docs\kurallar\betikler\sablon-kontrol.ps1') @()
-        Assert-True ($res.Code -eq 1) ('İhlallerde çıkış kodu 1 olmalı: ' + $res.Out)
-        foreach ($p in @('HATA \[TASARIM\][^\r\n]*PLAN\.md 2\.2 satırı', 'HATA \[TASARIM\][^\r\n]*### 2\.3 bölümünde "- Kapsam taraması:"', 'HATA \[GUNLUK\][^\r\n]*2\.4 Doğrulandı', 'HATA \[INCELEME\][^\r\n]*2\.5 Zorunlu', 'UYARI \[INCELEME\][^\r\n]*2\.6 Hafif')) {
-            Assert-True ($res.Out -match $p) ('Beklenen bulgu yok (' + $p + '): ' + $res.Out)
-        }
-        # Ana satır 2.1 (alt satırı var), 2.1.1 (tam bölüm) ve 2.7 (tam kayıt) bulgu almaz.
-        foreach ($p in @('PLAN\.md 2\.1 satırı', '### 2\.1 ', '### 2\.1\.1 ', ': 2\.1\.1 ', ': 2\.7 ')) {
-            Assert-True ($res.Out -notmatch ('(HATA|UYARI) \[[A-Z]+\][^\r\n]*' + $p)) ('Geçerli satır bulgu almış (' + $p + '): ' + $res.Out)
-        }
-        # Beklenen: 4 HATA (2.2, 2.3, 2.4, 2.5) ve 1 UYARI (2.6); fazlası yanlış pozitiftir.
-        Assert-True ($res.Out -match 'HATA=4 UYARI=1') ('Beklenmeyen bulgu sayısı: ' + $res.Out)
-    }
-
-    Invoke-Scenario 'B6 Betikler: sablon-kontrol içi boş ve yapılmamış kaydı reddeder, farklı biçimli dürüst kaydı kabul eder' {
-        $t = Join-Path $runRoot 'b6-kayit'
-        $ins = Invoke-Kur $t
-        Assert-True ($ins.Code -eq 0) ('B6 kurulumu başarısız: ' + $ins.Err)
-        $header = "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|"
-        $rows = @(
-            '| 3.1 | Boş tarama | Hata yoksa geçer | test | Yok | src | Planlandı |',
-            '| 3.2 | Kalın tarama | Hata yoksa geçer | test | Yok | src | Planlandı |',
-            '| 3.3 | Yapılmamış inceleme | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |',
-            '| 3.4 | Yalnız katman | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |',
-            '| 3.5 | Kendi kontrolü | Hata yoksa geçer | test | Zorunlu — veri | src | Doğrulandı |',
-            '| 3.6 | Boş hafif | Hata yoksa geçer | test | Hafif — ortak kod | src | Doğrulandı |',
-            '| 3.7 | Başarısız test | Hata yoksa geçer | test | Yok | src | Doğrulandı |',
-            '| `3.8` | Ters tırnaklı `a|b` | Hata yoksa geçer | test | `Zorunlu` — veri | src | `Doğrulandı` |',
-            '| 3.9 | Kalın inceleme | Hata yoksa geçer | test | **Zorunlu** — veri | src | **Doğrulandı** |',
-            '| 3.10 | Düzeltilmiş test | Hata yoksa geçer | test | Yok | src | Doğrulandı |',
-            '| 3.11 | Kabul edilmiş sonuç | Hata yoksa geçer | test | Yok | src | [Doğrulandı](GUNLUK.md) |'
-        )
-        $planPath = Join-Path $t 'docs\aktif-asama\PLAN.md'
-        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
-        Assert-True ($planText.Contains($header)) 'B6 PLAN.md şablonunda alt adım tablo başlığı bulunamadı.'
-        Write-TextNoBom $planPath ($planText.Replace($header, $header + "`n" + ($rows -join "`n")))
-        $tasarimExtra = @'
-
-### 3.1 — boş tarama
-- Kapsam taraması:
-- Varsayımlar: yok
-
-### `3.2` — kalın tarama
-* **Kapsam taraması:** `Get-Ornek` arandı; ek yer yok
-'@
-        $gunlukExtra = @'
-
-## 2026-12-03 10:00 — 3.3 yapılmamış inceleme
-- Doğrulama: 5 geçti.
-- İnceleme: Zorunlu; yapılmadı.
-
-## 2026-12-03 10:10 — 3.4 yalnız katman
-- Doğrulama: 5 geçti.
-- İnceleme: Zorunlu
-
-## 2026-12-03 10:20 — 3.5 kendi kontrolü
-- Doğrulama: 5 geçti.
-- İnceleme: Bağımsız inceleme yapılmadı; kendi kontrolüm yapıldı.
-
-## 2026-12-03 10:30 — 3.6 boş hafif
-- Doğrulama: 5 geçti.
-- İnceleme: Hafif
-
-## 2026-12-03 10:40 — 3.7 başarısız test
-- Doğrulama: `test` çalıştı, 12 test başarısız (sonra düzeltilecek).
-
-## 2026-12-03 10:50 — `3.8` ters tırnaklı
-- Doğrulama: 5 geçti.
-- İnceleme: `Zorunlu`; yapıldı; bulgu yok.
-
-## 2026-12-03 11:00 — 3.9 kalın
-* **Doğrulama:** 5 başarısız giriş denemesinde hesap kilitlendi; 8 geçti.
-* **İnceleme:** yapıldı. Önemli bulgu olmadığı için ikinci inceleme yapılmadı.
-
-## 2026-12-03 11:10 — 3.10 ilk kayıt
-- Doğrulama: 3 test başarısız.
-
-## 2026-12-03 11:20 — 3.10 düzeltme
-- Doğrulama: 15 geçti, 0 başarısız.
-
-## 2026-12-03 11:30 — 3.11 kabul edilmiş sonuç
-- Doğrulama: 2 başarısız, 13 geçti; kullanıcı kabul etti (K-045).
-'@
-        $tasarimPath = Join-Path $t 'docs\aktif-asama\TASARIM.md'
-        Write-TextNoBom $tasarimPath ([IO.File]::ReadAllText($tasarimPath, $utf8NoBom) + $tasarimExtra.Replace("`r`n", "`n") + "`n")
-        $gunlukPath = Join-Path $t 'docs\aktif-asama\GUNLUK.md'
-        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + $gunlukExtra.Replace("`r`n", "`n") + "`n")
-        $res = Invoke-ChildScript (Join-Path $t 'docs\kurallar\betikler\sablon-kontrol.ps1') @()
-        Assert-True ($res.Code -eq 1) ('İhlallerde çıkış kodu 1 olmalı: ' + $res.Out)
-        foreach ($p in @('HATA \[TASARIM\][^\r\n]*### 3\.1 bölümünde "Kapsam taraması" boş', 'HATA \[INCELEME\][^\r\n]*: 3\.3 Zorunlu', 'HATA \[INCELEME\][^\r\n]*: 3\.4 Zorunlu', 'UYARI \[INCELEME\][^\r\n]*: 3\.5 Zorunlu', 'UYARI \[INCELEME\][^\r\n]*: 3\.6 Hafif', 'HATA \[GUNLUK\][^\r\n]*: 3\.7 Doğrulandı ama son test sonucu "12 test başarısız"')) {
-            Assert-True ($res.Out -match $p) ('Beklenen bulgu yok (' + $p + '): ' + $res.Out)
-        }
-        Assert-True ($res.Out -notmatch '(HATA|UYARI) \[[A-Z]+\][^\r\n]*(: |### |PLAN\.md )3\.(2|8|9|10|11)\b') ('Dürüst kayıt bulgu almış: ' + $res.Out)
-        Assert-True ($res.Out -match 'HATA=4 UYARI=2') ('Beklenmeyen bulgu sayısı: ' + $res.Out)
-    }
-
-    Invoke-Scenario 'B7 Betikler: sablon-kontrol haritaya dokunulmadan değişen dosyaları bilgi olarak listeler' {
-        if ($null -eq (Get-Command git -ErrorAction SilentlyContinue)) { Skip-Scenario 'git bulunamadı.' }
-        $t = Join-Path $runRoot 'b7-harita'
-        $ins = Invoke-Kur $t
-        Assert-True ($ins.Code -eq 0) ('B7 kurulumu başarısız: ' + $ins.Err)
-        $kontrolScript = Join-Path $t 'docs\kurallar\betikler\sablon-kontrol.ps1'
-        New-Item -ItemType Directory -Force -Path (Join-Path $t 'src') | Out-Null
-        Write-TextNoBom (Join-Path $t 'src\a.txt') "bir`n"
-        Write-TextNoBom (Join-Path $t 'src\çizim.txt') "bir`n"
-        $null = Invoke-TestGit $t @('init', '-q')
-        $null = Invoke-TestGit $t @('add', '-A')
-        $null = Invoke-TestGit $t @('commit', '-q', '-m', 'ilk')
-        $first = @(Invoke-TestGit $t @('rev-parse', '--short=7', 'HEAD'))[0].ToString().Trim()
-        $r1 = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($r1.Code -eq 0 -and -not $r1.Out.Contains('HARITA')) ('Harita güncelken bilgi satırı çıktı: ' + $r1.Out)
-
-        # Haritasız kod değişikliği listelenir; belge değişikliği listelenmez, hata veya uyarı sayılmaz.
-        Write-TextNoBom (Join-Path $t 'src\a.txt') "iki`n"
-        New-Item -ItemType Directory -Force -Path (Join-Path $t '@tip') | Out-Null
-        Write-TextNoBom (Join-Path $t '@tip\b.txt') "bir`n"
-        Write-TextNoBom (Join-Path $t 'README.md') "# Deneme`n"
-        $null = Invoke-TestGit $t @('add', '-A')
-        $null = Invoke-TestGit $t @('commit', '-q', '-m', 'haritasız')
-        $r2 = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($r2.Code -eq 0 -and $r2.Out -match ('BİLGİ \[HARITA\][^\r\n]*' + $first + ' sonrasında[^\r\n]*2 dosya değişti: @tip/b\.txt, src/a\.txt\.')) ('Haritasız değişiklik listelenmemiş: ' + $r2.Out)
-        Assert-True ($r2.Out -match 'HATA=0 UYARI=0') ('Bilgi satırı hata veya uyarı sayılmış: ' + $r2.Out)
-
-        # Kayıtlı commit esas alınır; haritayla birlikte değişen dosya listelenmez.
-        $projePath = Join-Path $t 'docs\PROJE.md'
-        $projeText = [IO.File]::ReadAllText($projePath, $utf8NoBom)
-        Assert-True ($projeText.Contains('- Son doğrulanan commit: Henüz yok.')) 'B7 PROJE.md şablonunda "Son doğrulanan commit" satırı bulunamadı.'
-        Write-TextNoBom $projePath ($projeText.Replace('- Son doğrulanan commit: Henüz yok.', '- Son doğrulanan commit: `' + $first + '` (deneme)'))
-        Write-TextNoBom (Join-Path $t 'src\çizim.txt') "iki`n"
-        $null = Invoke-TestGit $t @('add', '-A')
-        $null = Invoke-TestGit $t @('commit', '-q', '-m', 'haritayla')
-        $r3 = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($r3.Out -match '2 dosya değişti: @tip/b\.txt, src/a\.txt\.' -and -not $r3.Out.Contains('çizim')) ('Kayıtlı commit veya haritayla değişen dosya yanlış ele alındı: ' + $r3.Out)
-
-        # Sonradan geri alınan değişiklik listeden düşer; Türkçe dosya adı okunur yazılır.
-        Write-TextNoBom (Join-Path $t 'src\a.txt') "bir`n"
-        Remove-Item -LiteralPath (Join-Path $t '@tip\b.txt') -Force
-        Write-TextNoBom (Join-Path $t 'src\çizim.txt') "üç`n"
-        $null = Invoke-TestGit $t @('add', '-A')
-        $null = Invoke-TestGit $t @('commit', '-q', '-m', 'geri al')
-        $r4 = Invoke-ChildScript $kontrolScript @()
-        Assert-True ($r4.Out -match '1 dosya değişti: src/çizim\.txt\.') ('Geri alınan veya Türkçe adlı dosya yanlış listelendi: ' + $r4.Out)
-    }
-
-    Invoke-Scenario 'B8 Betikler: arsivle.ps1 biçimli kapsamı, çift ters tırnaklı kodu ve kod bloğundaki örnek satırı doğru okur' {
-        $t = Join-Path $runRoot 'b8-tablo'
-        $ins = Invoke-Kur $t
-        Assert-True ($ins.Code -eq 0) ('B8 kurulumu başarısız: ' + $ins.Err)
-        $aktif = Join-Path $t 'docs\aktif-asama'
-        $planHeader = "| No | Kapsam | Kabul ölçütü | Doğrulama | İnceleme | İlgili kaynaklar | Durum |`n|---|---|---|---|---|---|---|"
-        $planPath = Join-Path $aktif 'PLAN.md'
-        $planText = [IO.File]::ReadAllText($planPath, $utf8NoBom)
-        Assert-True ($planText.Contains($planHeader)) 'B8 PLAN.md şablonunda alt adım tablo başlığı bulunamadı.'
-        Write-TextNoBom $planPath ($planText.Replace($planHeader, $planHeader + "`n" + '| 1.1 | ``a | b`` ayrımı | Hata yoksa geçer | \` işareti | Yok | `src` | Doğrulandı |'))
-        Write-TextNoBom (Join-Path $aktif 'OZET.md') "# Aşama 1 Özeti`n- Sonuç: Tamamlandı.`n"
-        $gunlukPath = Join-Path $aktif 'GUNLUK.md'
-        Write-TextNoBom $gunlukPath ([IO.File]::ReadAllText($gunlukPath, $utf8NoBom) + "`n## 2026-12-01 10:00 — 1.1 ayrım`n- Doğrulama: test geçti.`n`n## 2026-12-01 11:00 — Aşama 1 kapanış kontrolü`n- Testler: test geçti.`n- Kapanış ölçütleri: karşılandı.`n")
-
-        $rowsBefore = @(
-            '| K-001 | Biçimli kapsam | Aşama **1** | Geçerli | aşama | kurulum |',
-            '| K-002 | Alt çizgili kapsam | __Aşama 1__ | Geçerli | aşama | kurulum |',
-            '| K-003 | Başka aşama | [Aşama 2](notlar/Aşama 1.md) | Geçerli | aşama | kurulum |',
-            '| K-004 | ``a | b`` ayrımı | Aşama 1 | Geçerli | aşama | ``c|d`` |',
-            '| K-005 | \` işareti | Aşama 1 | `Geçerli` | aşama | metin |'
-        )
-        $exampleRow = '| K-999 | Örnek | Aşama 1 | Geçerli | aşama | örnek |'
-        $stageKararPath = Join-Path $aktif 'KARARLAR.md'
-        $stageRecords = (1..5 | ForEach-Object { "`n## K-00$_ — 2026-12-01 — Deneme kararı`n- Karar: Deneme.`n" }) -join ''
-        Write-TextNoBom $stageKararPath ([IO.File]::ReadAllText($stageKararPath, $utf8NoBom) + $stageRecords)
-        $kararPath = Join-Path $t 'docs\KARARLAR.md'
-        $kararText = [IO.File]::ReadAllText($kararPath, $utf8NoBom)
-        $dizinHeader = "| No | Başlık | Kapsam | Durum | Tam metin | Konu |`n|---|---|---|---|---|---|"
-        Assert-True ($kararText.Contains($dizinHeader)) 'B8 KARARLAR.md şablonunda karar dizini başlığı bulunamadı.'
-        # Örnek satır karar dizini bölümünün içinde ama kod bloğundadır; gerçek karar değildir.
-        Write-TextNoBom $kararPath ($kararText.Replace($dizinHeader, '```text' + "`n" + $exampleRow + "`n" + '```' + "`n`n" + $dizinHeader + "`n" + ($rowsBefore -join "`n")))
-
-        $res = Invoke-ChildScript (Join-Path $t 'docs\kurallar\betikler\arsivle.ps1') @('-AsamaNo', '1', '-KisaAd', 'temel', '-Uygula')
-        Assert-True (Test-Path -LiteralPath (Join-Path $t 'docs\arsiv\01-temel\PLAN.md') -PathType Leaf) ('Tamamlanmış aşama arşivlenmedi: ' + $res.Out + ' ' + $res.Err)
-        $lines = [IO.File]::ReadAllText($kararPath, $utf8NoBom) -split "`n"
-        $link = '[arşiv](arsiv/01-temel/KARARLAR.md)'
-        $wrong = @(@(
-            ('| K-001 | Biçimli kapsam | Aşama **1** | Geçerli | ' + $link + ' | kurulum |'),
-            ('| K-002 | Alt çizgili kapsam | __Aşama 1__ | Geçerli | ' + $link + ' | kurulum |'),
-            $rowsBefore[2],
-            ('| K-004 | ``a | b`` ayrımı | Aşama 1 | Geçerli | ' + $link + ' | ``c|d`` |'),
-            ('| K-005 | \` işareti | Aşama 1 | `Geçerli` | ' + $link + ' | metin |'),
-            $exampleRow
-        ) | Where-Object { $lines -cnotcontains $_ })
-        Assert-True ($wrong.Count -eq 0) ('Beklenen dizin satırı yok: ' + ($wrong -join ' // ') + ' Dosyadaki satırlar: ' + (@($lines | Where-Object { $_ -match '^\| K-' }) -join ' // '))
-        # K-003 2. aşamaya aittir; metni bu denemede 1. aşamayla taşındığı için son tarama yalnız onu bildirir.
-        Assert-True ($res.Code -eq 1 -and $res.Out -match 'HATA \[KARAR\][^\r\n]*K-003 için "aşama"' -and $res.Out -match 'HATA=1 UYARI=0') ('Arşivleme sonrası tarama beklenenden farklı: ' + $res.Out + ' ' + $res.Err)
+    Invoke-Scenario 'K1 Kurulan kontrol.py: komut yokken yeşil vermez, gerçek testle yeşil, sınır aşılınca kırmızı' {
+        $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -eq $python) { Skip-OnlyLocally 'python komutu yok.' }
+        $target = Join-Path $runRoot 'k1'
+        $install = Invoke-Kur $target
+        Assert-True ($install.Code -eq 0) ('Kurulum başarısız: ' + $install.Err)
+        $null = Invoke-TestGit $target @('init', '-q', '-b', 'main')
+        $script = Join-Path $target 'docs\rehber\kontrol.py'
+        $check = { Invoke-Child $python.Source @('-X', 'utf8', $script, '--kok', $target) }
+        $empty = & $check
+        Assert-True ($empty.Code -eq 2 -and $empty.Out -match 'içinde komut yok') ('Boş komut listesi 2 vermedi: ' + $empty.Code + ' / ' + $empty.Out + $empty.Err)
+        # Kurulan ayardaki sınırlar korunur; yalnız projenin test komutu yazılır.
+        $configPath = Join-Path $target 'kontrol.json'
+        $config = [IO.File]::ReadAllText($configPath, $utf8NoBom) | ConvertFrom-Json
+        $config.commands = @([pscustomobject]@{ name = 'testler'; run = '{python} -m unittest discover -s tests' })
+        Write-TextNoBom $configPath ((ConvertTo-Json -InputObject $config -Depth 8) + "`n")
+        Write-TextNoBom (Join-Path $target '.gitignore') "__pycache__/`n"
+        New-Item -ItemType Directory -Force -Path (Join-Path $target 'tests') | Out-Null
+        Write-TextNoBom (Join-Path $target 'tests\test_ornek.py') "import unittest`n`n`nclass OrnekTest(unittest.TestCase):`n    def test_toplama(self):`n        self.assertEqual(4, 2 + 2)`n"
+        $green = & $check
+        Assert-True ($green.Code -eq 0 -and $green.Out -match 'SONUÇ: YEŞİL \| 1/1 komut') ('Temiz projede yeşil çıkmadı: ' + $green.Code + ' / ' + $green.Out + $green.Err)
+        $durum = Join-Path $target 'docs\DURUM.md'
+        Write-TextNoBom $durum ([IO.File]::ReadAllText($durum, $utf8NoBom) + ("- satır`n" * 20))
+        $red = & $check
+        Assert-True ($red.Code -eq 1 -and $red.Out -match 'SORUN docs/DURUM\.md: \d+ satır, sınır 20') ('Uzayan DURUM.md kırmızı vermedi: ' + $red.Code + ' / ' + $red.Out + $red.Err)
     }
 
 } finally {
