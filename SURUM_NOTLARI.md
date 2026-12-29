@@ -9,6 +9,7 @@ Kurallar ve rehberler değişmedi. `guncelle.ps1` artık v0.2.0 ile v0.5.0 aras�
 - Eski dosyaların içi değiştirilmez, `docs/arsiv/eski-duzen/` altında durur. Betiğin çevirdiği tek içerik karar dizinidir; tek satırı bile okuyamazsa dosyayı yerinde bırakır.
 - Anlam isteyen iş (açık konuları dağıtmak, `docs/PROJE.md` dosyasını yeni başlıklara geçirmek, eski CI adımını değiştirmek) `docs/isler/0-yeni-duzene-gecis.md` içinde ölçüt olarak yazılıdır.
 - v0.6.0 kurulu projede yalnız kurulum kaydındaki sürüm değişir.
+- Kuru çalıştırma, `-Uygula` komutunu durduracak salt okunur kurulum kaydını ve klasör yerine duran dosyayı artık olağan güncellemede de baştan söyler.
 
 ## v0.6.0: kısa çekirdek, iş başına tek dosya, tek kontrol betiği
 

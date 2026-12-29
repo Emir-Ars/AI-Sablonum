@@ -6,6 +6,8 @@
 #   anlam gerektirmeyen dönüşümü yapar, kalanı docs/isler altındaki geçiş işine yazar.
 # - Engel varsa hiçbir dosyaya dokunulmaz.
 # - Her işlem önce günlüğe yazılır ve ters çevrilebilir. Yarıda kalan geçiş kendini geri alır.
+#
+# İşlem türleri: yaz (yeni dosya), klasor (boş klasörü sil), tasi (dosyayı taşı), degistir (yedekle ve üzerine yaz).
 
 $oldArchive = 'docs/arsiv/eski-duzen'
 $migrationJob = 'docs/isler/0-yeni-duzene-gecis.md'
@@ -97,9 +99,63 @@ function Convert-ToTargetBytes {
 
 # --- Karar dizini ---
 
+function Resolve-DocLink {
+    # docs/ içindeki bir belgede yazan göreli adresin projeye göre yolu; dış adres veya proje dışıysa $null.
+    param([string]$Address)
+    $file = [Uri]::UnescapeDataString($Address).Replace('\', '/')
+    if ($file -match '^([A-Za-z][A-Za-z0-9+.-]*:|//)') { return $null }
+    $parts = New-Object 'Collections.Generic.List[string]'
+    if (-not $file.StartsWith('/')) { $parts.Add('docs') }
+    foreach ($part in $file.Split('/')) {
+        if ($part -in '', '.') { continue }
+        if ($part -ne '..') { $parts.Add($part); continue }
+        if ($parts.Count -eq 0) { return $null }
+        $parts.RemoveAt($parts.Count - 1)
+    }
+    # Proje köküne göre yazılmış "docs/..." adresi de aynı dosyayı anlatır.
+    if ($parts.Count -gt 2 -and $parts[0] -eq 'docs' -and $parts[1] -eq 'docs') { $parts.RemoveAt(0) }
+    return ($parts -join '/')
+}
+
+function Convert-DecisionLinks {
+    # Yeni karar dosyası eskisinin yerinde durur ama tam metinler ve taşınan dosyalar arşivdedir; bağlantılar onları izler.
+    # Satır içi koddaki örnek ve yeni dosyada da duran başlığın bağlantısı değişmez.
+    param([string]$Text, [hashtable]$Moved, [string[]]$OwnAnchors, [switch]$AlsoWithoutAnchor)
+    return [regex]::Replace($Text, '(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|(\]\(\s*<?|^ {0,3}\[[^\]]+\]:\s+<?)([^)\s>]+)', {
+        param($m)
+        if (-not $m.Groups[3].Success) { return $m.Value }
+        $file, $anchor = $m.Groups[3].Value.Split([char[]]'#', 2)
+        if ($file) { $path = Resolve-DocLink $file } else { $path = 'docs/KARARLAR.md' }
+        if ($null -eq $path) { return $m.Value }
+        if ($path -eq 'docs/KARARLAR.md') {
+            if (-not $anchor -and -not $AlsoWithoutAnchor) { return $m.Value }
+            if (-not $file -and $OwnAnchors -contains [Uri]::UnescapeDataString($anchor)) { return $m.Value }
+            $path = $oldArchive + '/KARARLAR.md'
+        } elseif ($Moved.ContainsKey($path)) { $path = $Moved[$path] } else { return $m.Value }
+        $address = $path.Substring('docs/'.Length).Replace(' ', '%20')
+        if ($anchor) { $address += '#' + $anchor }
+        return $m.Groups[2].Value + $address
+    })
+}
+
+function Test-StageLink {
+    # Kapanmış aşamanın klasörünü gösteren bağlantı; karar metni artık orada değildir.
+    param([string]$Text)
+    foreach ($link in [regex]::Matches($Text, '\]\(\s*<?([^)\s>#]+)')) {
+        if ((Resolve-DocLink $link.Groups[1].Value) -like ($stageDirectory + '/*')) { return $true }
+    }
+    return $false
+}
+
+function Get-HeadingAnchors {
+    # GitHub'ın başlıktan ürettiği bağlantı adları.
+    param([string[]]$Visible)
+    return @($Visible | ForEach-Object { if ($_ -match '^#{1,6}\s+(.+?)\s*#*\s*$') { [regex]::Replace((Get-PlainValue $Matches[1]).ToLowerInvariant(), '[^\p{L}\p{M}\p{N}\p{Pc} -]', '').Replace(' ', '-') } })
+}
+
 function Convert-DecisionIndex {
     # Eski dizini satır satır yeni tabloya çevirir. Tek satır bile okunamıyorsa dönüştürmez; dosya yerinde kalır.
-    param([byte[]]$Bytes, [hashtable]$ArchivedTexts)
+    param([byte[]]$Bytes, [hashtable]$ArchivedTexts, [hashtable]$Moved)
     $lines = Get-DocLines $Bytes
     if ($null -eq $lines) { return [pscustomobject]@{ Error = 'dosya UTF-8 değil' } }
     $visible = Get-VisibleLines $lines
@@ -120,11 +176,11 @@ function Convert-DecisionIndex {
             if ($number -notmatch '^K-\d+$') { return [pscustomobject]@{ Error = ('dizinde karar numarası okunamayan satır: ' + ($row.Line + 1)) } }
             if ($seen.ContainsKey($number)) { return [pscustomobject]@{ Error = ('dizinde iki kez geçen numara: ' + $number) } }
             $seen[$number] = $true
-            # Dosya içi bağlantılar artık arşivdeki kopyayı gösterir.
-            $cells = @($row.Cells | ForEach-Object { $_.Replace('](#', '](arsiv/eski-duzen/KARARLAR.md#') })
+            $cells = @($row.Cells | ForEach-Object { Convert-DecisionLinks $_ $Moved @() })
             $place = ''
-            if ($column.ContainsKey('Tam metin')) { $place = $cells[$column['Tam metin']] }
-            if (-not $place.Contains('](') -or $place.Contains('](aktif-asama/')) {
+            if ($column.ContainsKey('Tam metin')) { $place = $row.Cells[$column['Tam metin']] }
+            if ($place.Contains('](') -and -not (Test-StageLink $place)) { $place = Convert-DecisionLinks $place $Moved @() -AlsoWithoutAnchor }
+            else {
                 if ($headings -contains $number) { $place = '[tam metin](arsiv/eski-duzen/KARARLAR.md)' }
                 elseif ($ArchivedTexts.ContainsKey($number)) { $place = '[tam metin](' + $ArchivedTexts[$number] + ')' }
                 else { $withoutText.Add($number); $place = 'tam metni bulunamadı' }
@@ -143,6 +199,8 @@ function Convert-DecisionIndex {
     # kayıt biçimi yalnız arşivdeki dosyada kalır.
     $starts = @(for ($i = 0; $i -lt $visible.Length; $i++) { if ($visible[$i] -match '^##\s+\S') { $i } })
     $kept = New-Object 'Collections.Generic.List[string]'
+    $keptRanges = New-Object 'Collections.Generic.List[int[]]'
+    $anchors = New-Object 'Collections.Generic.List[string]'
     for ($s = 0; $s -lt $starts.Count; $s++) {
         $first = $starts[$s]
         $last = $visible.Length - 1
@@ -152,8 +210,14 @@ function Convert-DecisionIndex {
         [string[]]$part = $visible[$first..$last]
         if ((Get-DecisionHeadings $part).Count -gt 0) { continue }
         if ($title -like 'Elenen yaklaşımlar*' -and @(Get-Tables $part | ForEach-Object { $_.Rows }).Count -eq 0) { continue }
+        $keptRanges.Add(@($first, $last))
+        foreach ($anchor in (Get-HeadingAnchors $part)) { $anchors.Add($anchor) }
+    }
+    foreach ($range in $keptRanges) {
+        # Görünmeyen satır kod bloğundadır ve aynen geçer.
+        $body = @(for ($i = $range[0]; $i -le $range[1]; $i++) { if ($visible[$i]) { Convert-DecisionLinks $lines[$i] $Moved $anchors.ToArray() } else { $lines[$i] } })
         $kept.Add('')
-        $kept.Add(($lines[$first..$last] -join "`n").TrimEnd().Replace('](#k-', '](arsiv/eski-duzen/KARARLAR.md#k-'))
+        $kept.Add(($body -join "`n").TrimEnd())
     }
     return [pscustomobject]@{
         Error = $null; Rows = $rows; Kept = $kept; WithoutText = $withoutText
@@ -206,6 +270,15 @@ function Test-InsideGit {
 
 # --- Geçiş planı (hiçbir şey yazmaz) ---
 
+function Get-EmptyDirectories {
+    # İçinde hiçbir şey olmayan klasörler. Bağlantılı klasörün içine girilmez.
+    param([string]$Directory)
+    if (((Get-Item -LiteralPath $Directory -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return }
+    $entries = @([IO.Directory]::GetFileSystemEntries($Directory))
+    if ($entries.Count -eq 0) { return $Directory }
+    foreach ($entry in $entries) { if (Test-Path -LiteralPath $entry -PathType Container) { Get-EmptyDirectories $entry } }
+}
+
 function New-MigrationPlan {
     param([string]$Root, [string]$FromVersion, [string]$ToVersion, [object[]]$FileRows, [hashtable]$RecordedHashes, [hashtable]$RecordedLfHashes)
     $blocks = New-Object 'Collections.Generic.List[string]'
@@ -226,13 +299,24 @@ function New-MigrationPlan {
         $lfHash = Get-LfHash $Bytes
         return ((Get-BytesHash $Bytes) -eq $RecordedHashes[$Rel] -or $lfHash -eq $RecordedHashes[$Rel] -or ($RecordedLfHashes.ContainsKey($Rel) -and $lfHash -eq $RecordedLfHashes[$Rel]))
     }
+    $hasFolder = {
+        # Üst klasörlerinden biri dosyaysa oraya yazılamaz. Aynı engel yüzünden duran her dosya ayrıca sayılmaz.
+        param([string]$Rel)
+        $parent = Get-BlockingParent $Root (& $pathOf $Rel)
+        if ($null -eq $parent) { return $true }
+        $block = 'Klasör yerine dosya var: ' + $parent.Substring($Root.Length + 1).Replace('\', '/')
+        if (-not $blocks.Contains($block)) { $blocks.Add($block) }
+        return $false
+    }
     $write = {
         param([string]$Rel, [byte[]]$Bytes, [string]$Note)
+        if (-not (& $hasFolder $Rel)) { return }
         if (Test-Path -LiteralPath (& $pathOf $Rel)) { $blocks.Add('Bu ad dolu, üzerine yazılmaz: ' + $Rel); return }
         $operations.Add([pscustomobject]@{ Kind = 'yaz'; Path = $Rel; From = $null; Bytes = $Bytes; Hash = (Get-BytesHash $Bytes); OldHash = $null; Note = $Note })
     }
     $move = {
         param([string]$From, [string]$To, [string]$Note)
+        if (-not (& $hasFolder $To)) { return }
         if (Test-Path -LiteralPath (& $pathOf $To)) { $blocks.Add('Taşınacak yer dolu, üzerine yazılmaz: ' + $From + ' -> ' + $To); return }
         $hash = Get-BytesHash (& $read $From)
         $operations.Add([pscustomobject]@{ Kind = 'tasi'; Path = $To; From = $From; Bytes = $null; Hash = $hash; OldHash = $hash; Note = $Note })
@@ -243,6 +327,10 @@ function New-MigrationPlan {
         if (Test-ReadOnlyFile (& $pathOf $Rel)) { $blocks.Add('Salt okunur dosya: ' + $Rel) }
         $operations.Add([pscustomobject]@{ Kind = 'degistir'; Path = $Rel; From = $null; Bytes = $Bytes; Hash = (Get-BytesHash $Bytes); OldHash = (Get-BytesHash $OldBytes); Note = $Note })
     }
+
+    # Her geçiş yedek klasörüne ve kurulum kaydına yazar.
+    $null = & $hasFolder '.ai-sablon/yedek/gecis.json'
+    if (Test-ReadOnlyFile (& $pathOf '.ai-sablon/kurulum.json')) { $blocks.Add('Salt okunur dosya: .ai-sablon/kurulum.json') }
 
     # Yeni kurallar, rehberler ve giriş dosyaları: güncelleyicinin kendi planından gelir.
     foreach ($row in $FileRows) {
@@ -324,26 +412,14 @@ function New-MigrationPlan {
         }
     }
 
-    # Karar dizini
-    $rel = 'docs/KARARLAR.md'
-    if (& $exists $rel) {
-        [byte[]]$bytes = & $read $rel
-        $index = Convert-DecisionIndex $bytes (Get-ArchivedDecisions $Root)
-        if ($null -ne $index.Error) {
-            $stays.Add($rel + ' (dönüştürülemedi: ' + $index.Error + ')')
-            $tasks.Add('`docs/KARARLAR.md` eski biçimde kaldı (' + $index.Error + '): her karar `docs/rehber/planla.md` sonundaki tabloda bir satır oldu, eski dosya `' + $oldArchive + '/KARARLAR.md` olarak saklandı')
-        } elseif ($index.Rows.Count -eq 0 -and $index.WithoutRow.Count -eq 0 -and $index.Kept.Count -eq 0) {
-            & $move $rel ($oldArchive + '/KARARLAR.md') 'karar yok, dosya ilk kararda yeniden açılır'
-            if (-not (& $isInstalledText $rel $bytes)) { $tasks.Add('`' + $oldArchive + '/KARARLAR.md` içinde karar satırı yok ama dosya boş biçimden farklı: içindeki notlardan gerekli olanlar `docs/KARARLAR.md` tablosuna geçti') }
-        } else {
-            $text = "# Kararlar`n`n> Karar başına tek satır; biçimi ``docs/rehber/planla.md`` sonundadır. Eski düzenden gelen satırlarda karar sütunu başlıktır, neden sütunu tam metnin yerini gösterir. Bir işten önce konu adıyla ara.`n`n| No | Konu | Karar (tek cümle) | Neden, elenen seçenek | Durum |`n|---|---|---|---|---|`n"
-            if ($index.Rows.Count -gt 0) { $text += ($index.Rows -join "`n") + "`n" }
-            if ($index.Kept.Count -gt 0) { $text += ($index.Kept -join "`n") + "`n" }
-            & $write ($oldArchive + '/KARARLAR.md') $bytes 'eski dosyanın aynısı'
-            & $replace $rel $bytes (Convert-ToTargetBytes $text $bytes) ($index.Rows.Count.ToString() + ' karar yeni tabloda')
-            $notes.Add($index.Rows.Count.ToString() + ' karar yeni tabloya geçti. Sıradaki karar numarası K-' + ($index.LastNumber + 1).ToString('000') + '. Eski dosyanın tanıtımı, dizin açıklaması ve tam metinleri yalnız `' + $oldArchive + '/KARARLAR.md` içinde.')
-            if ($index.WithoutRow.Count -gt 0) { $tasks.Add('Eski dizinde satırı olmayan ' + ($index.WithoutRow -join ', ') + ' için `docs/KARARLAR.md` tablosuna satır eklendi (metinleri `' + $oldArchive + '/KARARLAR.md` içinde)') }
-            if ($index.WithoutText.Count -gt 0) { $tasks.Add('`docs/KARARLAR.md` içinde "tam metni bulunamadı" yazan satırlar arandı, bulunanın yeri yazıldı: ' + ($index.WithoutText -join ', ')) }
+    # Eski düzenin boş klasörleri. Git onları izlemez; kalırsa proje hâlâ eski düzende görünür. Yalnız boş klasörü içeren
+    # üst klasör, içindeki silinince boşaldığı için ayrıca yazılmaz.
+    foreach ($directory in @($stageRoot, $rulesRoot)) {
+        if (-not (Test-Path -LiteralPath $directory -PathType Container)) { continue }
+        foreach ($path in @(Get-EmptyDirectories $directory | Sort-Object)) {
+            $rel = $path.Substring($Root.Length + 1).Replace('\', '/')
+            if (Test-ReadOnlyFile $path) { $blocks.Add('Salt okunur klasör: ' + $rel) }
+            $operations.Add([pscustomobject]@{ Kind = 'klasor'; Path = $rel; From = $null; Bytes = $null; Hash = $null; OldHash = $null; Note = '' })
         }
     }
 
@@ -374,6 +450,29 @@ function New-MigrationPlan {
             $lines = Get-DocLines (& $read $rel)
             if ($null -ne $lines -and @($lines | Where-Object { $_ -match '\|\s*[`*]*(Devam ediyor|Planlanıyor)[`*]*\s*\|' }).Count -gt 0) { $warnings.Add('docs/YOL_HARITASI.md bir aşamayı hâlâ sürüyor gösteriyor, aktif aşama klasörü ise boş. Aşama gerçekten kapandıysa satırını düzelt.') }
             $tasks.Add('`docs/YOL_HARITASI.md` başındaki açıklama yeni düzeni anlatıyor (aşama planı yerine `docs/isler/` dosyaları); aşama satırları ve numaraları değişmedi')
+        }
+    }
+
+    # Karar dizini. Taşınan dosyalara giden bağlantıları da düzelttiği için taşımalardan sonra planlanır.
+    $rel = 'docs/KARARLAR.md'
+    if (& $exists $rel) {
+        [byte[]]$bytes = & $read $rel
+        $index = Convert-DecisionIndex $bytes (Get-ArchivedDecisions $Root) $moved
+        if ($null -ne $index.Error) {
+            $stays.Add($rel + ' (dönüştürülemedi: ' + $index.Error + ')')
+            $tasks.Add('`docs/KARARLAR.md` eski biçimde kaldı (' + $index.Error + '): her karar `docs/rehber/planla.md` sonundaki tabloda bir satır oldu, eski dosya `' + $oldArchive + '/KARARLAR.md` olarak saklandı')
+        } elseif ($index.Rows.Count -eq 0 -and $index.WithoutRow.Count -eq 0 -and $index.Kept.Count -eq 0) {
+            & $move $rel ($oldArchive + '/KARARLAR.md') 'karar yok, dosya ilk kararda yeniden açılır'
+            if (-not (& $isInstalledText $rel $bytes)) { $tasks.Add('`' + $oldArchive + '/KARARLAR.md` içinde karar satırı yok ama dosya boş biçimden farklı: içindeki notlardan gerekli olanlar `docs/KARARLAR.md` tablosuna geçti') }
+        } else {
+            $text = "# Kararlar`n`n> Karar başına tek satır; biçimi ``docs/rehber/planla.md`` sonundadır. Eski düzenden gelen satırlarda karar sütunu başlıktır, neden sütunu tam metnin yerini gösterir. Bir işten önce konu adıyla ara.`n`n| No | Konu | Karar (tek cümle) | Neden, elenen seçenek | Durum |`n|---|---|---|---|---|`n"
+            if ($index.Rows.Count -gt 0) { $text += ($index.Rows -join "`n") + "`n" }
+            if ($index.Kept.Count -gt 0) { $text += ($index.Kept -join "`n") + "`n" }
+            & $write ($oldArchive + '/KARARLAR.md') $bytes 'eski dosyanın aynısı'
+            & $replace $rel $bytes (Convert-ToTargetBytes $text $bytes) ($index.Rows.Count.ToString() + ' karar yeni tabloda')
+            $notes.Add($index.Rows.Count.ToString() + ' karar yeni tabloya geçti. Sıradaki karar numarası K-' + ($index.LastNumber + 1).ToString('000') + '. Eski dosyanın tanıtımı, dizin açıklaması ve tam metinleri yalnız `' + $oldArchive + '/KARARLAR.md` içinde.')
+            if ($index.WithoutRow.Count -gt 0) { $tasks.Add('Eski dizinde satırı olmayan ' + ($index.WithoutRow -join ', ') + ' için `docs/KARARLAR.md` tablosuna satır eklendi (metinleri `' + $oldArchive + '/KARARLAR.md` içinde)') }
+            if ($index.WithoutText.Count -gt 0) { $tasks.Add('`docs/KARARLAR.md` içinde "tam metni bulunamadı" yazan satırlar arandı, bulunanın yeri yazıldı: ' + ($index.WithoutText -join ', ')) }
         }
     }
 
@@ -412,7 +511,8 @@ function New-MigrationPlan {
         if ($status.Code -ne 0) { $blocks.Add('Git durumu okunamadı; commit edilmemiş değişiklik olup olmadığı bilinmiyor.') }
         elseif ($status.Lines.Count -gt 0) { $blocks.Add('Commit edilmemiş ' + $status.Lines.Count + ' değişiklik var. Önce onları commit et; geçişin farkı tek başına görünsün ve geri alınabilsin.') }
         $arguments = @('grep', '--untracked', '-I', '-l', '-i', '-F')
-        foreach ($name in $oldNames) { $arguments += @('-e', $name) }
+        # Karar başlıkları arşive geçti; onlara dışarıdan verilen bağlantı da eski yoldur.
+        foreach ($name in $oldNames + 'KARARLAR.md#') { $arguments += @('-e', $name) }
         $grep = Invoke-GitRead $Root ($arguments + @('--', '.', ':(exclude)docs/arsiv', ':(exclude).ai-sablon'))
         if ($grep.Code -notin 0, 1) { $warnings.Add('Eski yolları kullanan dosyalar aranamadı; CI ayarında ve betiklerde docs/kurallar ve docs/aktif-asama adlarını kendin ara.') }
         $users = @($grep.Lines | Where-Object { -not $moved.ContainsKey($_) -and $_ -notin @('AGENTS.md', 'docs/DURUM.md', 'docs/KARARLAR.md', 'docs/ACIK_KONULAR.md', 'docs/YOL_HARITASI.md', 'docs/PROJE.md') })
@@ -458,7 +558,8 @@ function Write-MigrationReport {
     $groups = @(
         @('Yazılacak yeni dosyalar', @($Plan.Operations | Where-Object { $_.Kind -eq 'yaz' })),
         @('Değiştirilecek (eski hâli yedeklenir)', @($Plan.Operations | Where-Object { $_.Kind -eq 'degistir' })),
-        @('Taşınacak (içi değişmez)', @($Plan.Operations | Where-Object { $_.Kind -eq 'tasi' }))
+        @('Taşınacak (içi değişmez)', @($Plan.Operations | Where-Object { $_.Kind -eq 'tasi' })),
+        @('Silinecek boş klasörler', @($Plan.Operations | Where-Object { $_.Kind -eq 'klasor' }))
     )
     foreach ($group in $groups) {
         if ($group[1].Count -eq 0) { continue }
@@ -538,7 +639,7 @@ function Get-MigrationLog {
         if ($log.schemaVersion -ne 1 -or $log.durum -notin @('basladi', 'tamam', 'geri-alindi')) { throw ('Geçiş günlüğü geçersiz: ' + $path) }
         if ($log.durum -eq 'geri-alindi') { continue }
         $operations = @($log.islemler | ForEach-Object {
-            if ($_.tur -notin @('yaz', 'degistir', 'tasi') -or $_.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw ('Geçiş günlüğü geçersiz: ' + $path) }
+            if ($_.tur -notin @('yaz', 'klasor', 'tasi', 'degistir') -or ($_.tur -ne 'klasor' -and $_.sha256 -cnotmatch '^[0-9a-f]{64}$')) { throw ('Geçiş günlüğü geçersiz: ' + $path) }
             [pscustomobject]@{ Kind = $_.tur; Path = $_.yol; From = $_.kaynak; Hash = $_.sha256; OldHash = $_.eskiSha256 }
         })
         return [pscustomobject]@{ Directory = $directory.FullName; State = $log.durum; FromVersion = $log.eskiSurum; ToVersion = $log.yeniSurum; Operations = $operations }
@@ -547,18 +648,30 @@ function Get-MigrationLog {
 }
 
 function Get-UndoSteps {
-    # Her işlemin yapılıp yapılmadığını dosyanın kendisinden okur. Geçişten sonra değişen dosya engeldir.
+    # Her işlemin yapılıp yapılmadığını dosyanın kendisinden okur. Geçişten sonra değişen dosya engeldir (Changed); geri
+    # almayı ortasında durduracak salt okunur dosya ve dolu eski yer de baştan bulunur (Blocked).
     param([string]$Root, [string]$BackupDirectory, [object[]]$Operations)
     $steps = New-Object 'Collections.Generic.List[object]'
     $changed = New-Object 'Collections.Generic.List[string]'
+    $blocked = New-Object 'Collections.Generic.List[string]'
+    $logPath = Join-Path $BackupDirectory 'gecis.json'
+    if ((Test-Path -LiteralPath $logPath) -and (Test-ReadOnlyFile $logPath)) { $blocked.Add('Salt okunur dosya: ' + $logPath) }
     for ($i = $Operations.Count - 1; $i -ge 0; $i--) {
         $operation = $Operations[$i]
         $path = Get-PackagePath $Root $operation.Path
+        Assert-UnredirectedPath $path
         $current = Get-FileHashOrNull $path
-        if ($operation.Kind -eq 'tasi') {
-            $from = Get-FileHashOrNull (Get-PackagePath $Root $operation.From)
-            if ($null -eq $from -and $current -eq $operation.Hash) { $steps.Add($operation) }
-            elseif (-not ($from -eq $operation.Hash -and $null -eq $current)) { $changed.Add($operation.From + ' / ' + $operation.Path) }
+        if ($operation.Kind -eq 'klasor') {
+            if ($null -ne $current) { $blocked.Add('Klasör yerine dosya var: ' + $operation.Path) }
+            elseif (-not (Test-Path -LiteralPath $path)) { $steps.Add($operation) }
+        } elseif ($operation.Kind -eq 'tasi') {
+            $fromPath = Get-PackagePath $Root $operation.From
+            Assert-UnredirectedPath $fromPath
+            $from = Get-FileHashOrNull $fromPath
+            if ($null -eq $from -and $current -eq $operation.Hash) {
+                $steps.Add($operation)
+                if (Test-Path -LiteralPath $fromPath) { $blocked.Add('Dosyanın eski yerinde klasör var: ' + $operation.From) }
+            } elseif (-not ($from -eq $operation.Hash -and $null -eq $current)) { $changed.Add($operation.From + ' / ' + $operation.Path) }
         } elseif ($operation.Kind -eq 'yaz') {
             if ($current -eq $operation.Hash) { $steps.Add($operation) } elseif ($null -ne $current) { $changed.Add($operation.Path) }
         } else {
@@ -567,23 +680,40 @@ function Get-UndoSteps {
             } elseif ($current -ne $operation.OldHash) { $changed.Add($operation.Path) }
         }
     }
-    return [pscustomobject]@{ Steps = $steps; Changed = $changed }
+    foreach ($operation in $steps) {
+        if ($operation.Kind -in 'yaz', 'degistir') {
+            if (Test-ReadOnlyFile (Get-PackagePath $Root $operation.Path)) { $blocked.Add('Salt okunur dosya: ' + $operation.Path) }
+            continue
+        }
+        $target = $operation.Path
+        if ($operation.Kind -eq 'tasi') { $target = $operation.From }
+        $parent = Get-BlockingParent $Root (Get-PackagePath $Root $target)
+        if ($null -eq $parent) { continue }
+        $block = 'Klasör yerine dosya var: ' + $parent.Substring($Root.Length + 1).Replace('\', '/')
+        if (-not $blocked.Contains($block)) { $blocked.Add($block) }
+    }
+    return [pscustomobject]@{ Steps = $steps; Changed = $changed; Blocked = $blocked }
 }
 
 function Undo-Migration {
+    # $undoneSteps kaç işlemin geri alındığını tutar; yarıda kalan geri almanın iletisi bunu söyler.
     param([string]$Root, [string]$BackupDirectory, [object[]]$Operations)
+    $script:undoneSteps = 0
     $undo = Get-UndoSteps $Root $BackupDirectory $Operations
     if ($undo.Changed.Count -gt 0) { throw ('Geçişten sonra değişen dosyalar var; üzerlerine yazmamak için hiçbir şey geri alınmadı:' + [Environment]::NewLine + ($undo.Changed -join [Environment]::NewLine)) }
+    if ($undo.Blocked.Count -gt 0) { throw ('Geri almayı yarıda bırakacak engeller var; hiçbir şey geri alınmadı:' + [Environment]::NewLine + ($undo.Blocked -join [Environment]::NewLine)) }
     foreach ($operation in $undo.Steps) {
         $path = Get-PackagePath $Root $operation.Path
         Assert-UnredirectedPath $path
-        if ($operation.Kind -eq 'yaz') { [IO.File]::Delete($path); Remove-EmptyParents $Root $path }
+        if ($operation.Kind -eq 'yaz') { [IO.File]::Delete($path) }
+        elseif ($operation.Kind -eq 'klasor') { New-InstallDirectory $path }
         elseif ($operation.Kind -eq 'tasi') {
             $from = Get-PackagePath $Root $operation.From
             New-InstallDirectory ([IO.Path]::GetDirectoryName($from))
             [IO.File]::Move($path, $from)
-            Remove-EmptyParents $Root $path
         } else { Write-FileInOneStep $path ([IO.File]::ReadAllBytes((Get-PackagePath $BackupDirectory $operation.Path))) $true }
+        $script:undoneSteps++
+        if ($operation.Kind -in 'yaz', 'tasi') { Remove-EmptyParents $Root $path }
     }
     # Tam yazma anında kesildiyse yan dosya veya boş klasör kalmış olabilir.
     foreach ($operation in $Operations) {
@@ -596,14 +726,13 @@ function Undo-Migration {
             Remove-EmptyParents $Root $path
         }
     }
-    return $undo.Steps.Count
 }
 
 function Invoke-Migration {
-    # Sıra: yedekler, günlük, yeni dosyalar, taşımalar, değişiklikler, en son kurulum kaydı. Hata olursa hepsi geri alınır.
+    # Sıra: yedekler, günlük, yeni dosyalar, boş klasörler, taşımalar, değişiklikler, en son kurulum kaydı. Hata olursa hepsi geri alınır.
     param([string]$Root, [string]$BackupDirectory, [string]$FromVersion, [string]$ToVersion, [object[]]$Operations)
     $record = '.ai-sablon/kurulum.json'
-    $sorted = @(foreach ($kind in 'yaz', 'tasi', 'degistir') { $Operations | Where-Object { $_.Kind -eq $kind -and $_.Path -ne $record } }) + @($Operations | Where-Object { $_.Path -eq $record })
+    $sorted = @(foreach ($kind in 'yaz', 'klasor', 'tasi', 'degistir') { $Operations | Where-Object { $_.Kind -eq $kind -and $_.Path -ne $record } }) + @($Operations | Where-Object { $_.Path -eq $record })
     foreach ($operation in $sorted) {
         if ($operation.Kind -ne 'degistir') { continue }
         [byte[]]$original = [IO.File]::ReadAllBytes((Get-PackagePath $Root $operation.Path))
@@ -620,6 +749,13 @@ function Invoke-Migration {
                 Write-FileInOneStep $path $operation.Bytes $true
                 continue
             }
+            if ($operation.Kind -eq 'klasor') {
+                # Dolu klasör silinmez; Delete hata verir ve geçiş geri alınır.
+                Assert-UnredirectedPath $path
+                [IO.Directory]::Delete($path, $false)
+                Remove-EmptyParents $Root $path
+                continue
+            }
             $from = Get-PackagePath $Root $operation.From
             if ((Get-FileHashOrNull $from) -ne $operation.Hash) { throw ('Dosya planlamadan sonra değişmiş: ' + $operation.From) }
             Assert-UnredirectedPath $from
@@ -633,10 +769,11 @@ function Invoke-Migration {
         Save-MigrationLog $BackupDirectory 'tamam' $FromVersion $ToVersion $sorted
     } catch {
         $reason = $_.Exception.Message
+        $script:stateReported = $true
         try {
-            $null = Undo-Migration $Root $BackupDirectory $sorted
+            Undo-Migration $Root $BackupDirectory $sorted
             Save-MigrationLog $BackupDirectory 'geri-alindi' $FromVersion $ToVersion $sorted
-        } catch { $script:migrationBroken = $true; throw ('Geçiş yarıda kaldı ve geri alınamadı: ' + $reason + [Environment]::NewLine + $_.Exception.Message + [Environment]::NewLine + 'Engeli kaldırıp şunu çalıştır: ' + $undoCommand) }
+        } catch { throw ('Geçiş yarıda kaldı ve geri alma bitmedi (' + $undoneSteps + ' işlem geri alındı): ' + $reason + [Environment]::NewLine + $_.Exception.Message + [Environment]::NewLine + 'Yedekler ve günlük .ai-sablon/yedek altında. Engeli kaldırıp şunu çalıştır: ' + $undoCommand) }
         throw ('Geçiş yapılamadı, proje eski hâline döndürüldü: ' + $reason)
     }
 }

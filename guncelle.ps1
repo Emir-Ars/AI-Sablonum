@@ -16,7 +16,9 @@ $utf8 = New-Object Text.UTF8Encoding($false, $true)
 $createdDirectories = New-Object 'Collections.Generic.List[string]'
 $changeLog = New-Object 'Collections.Generic.List[string]'
 $writeStarted = $false
-$migrationBroken = $false
+$undoneSteps = 0
+# Geçişin hata iletisi dosyaların hâlini kendisi söyler; sonuna aşağıdaki genel sonuç satırları eklenmez.
+$stateReported = $false
 
 # kur.ps1 ile aynı tutulmalı
 function Get-LocalPath {
@@ -145,6 +147,17 @@ function Test-ReadOnlyFile {
     return (((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReadOnly) -ne 0)
 }
 
+function Get-BlockingParent {
+    # Yazılacak yolun üstünde klasör yerine dosya varsa onu döner; işlem ortasında değil, plan yapılırken yakalanır.
+    param([string]$Root, [string]$Path)
+    $parent = [IO.Path]::GetDirectoryName($Path)
+    while (-not [string]::IsNullOrEmpty($parent) -and (Test-InDirectory $parent $Root)) {
+        if (Test-Path -LiteralPath $parent -PathType Leaf) { return $parent }
+        $parent = [IO.Path]::GetDirectoryName($parent)
+    }
+    return $null
+}
+
 function Get-FreeBackupDirectory {
     param([string]$Root)
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -220,6 +233,9 @@ try {
     $migrationScriptPath = Join-Path $sourceRoot 'gecis.ps1'
     if (-not (Test-Path -LiteralPath $migrationScriptPath -PathType Leaf)) { throw 'Kaynak pakette gecis.ps1 eksik.' }
     Assert-UnredirectedPath $migrationScriptPath
+    # Windows PowerShell 5.1 BOM'suz betiği ANSI okur; Türkçe başlık ve durum eşleşmeleri hata vermeden tutmazdı.
+    [byte[]]$migrationBytes = [IO.File]::ReadAllBytes($migrationScriptPath)
+    if ($migrationBytes.Length -lt 3 -or $migrationBytes[0] -ne 239 -or $migrationBytes[1] -ne 187 -or $migrationBytes[2] -ne 191) { throw 'PowerShell betiği UTF-8 BOM içermeli: gecis.ps1' }
     . $migrationScriptPath
 
     $lastMigration = Get-MigrationLog $targetRoot
@@ -228,12 +244,18 @@ try {
         $undo = Get-UndoSteps $targetRoot $lastMigration.Directory $lastMigration.Operations
         Write-Output ('Geri alınacak geçiş: v' + $lastMigration.FromVersion + ' -> v' + $lastMigration.ToVersion + ', ' + $undo.Steps.Count + ' işlem')
         if ($undo.Changed.Count -gt 0) { throw ('Geçişten sonra değişen dosyalar var; üzerlerine yazmamak için geri alınmaz:' + [Environment]::NewLine + ($undo.Changed -join [Environment]::NewLine) + [Environment]::NewLine + 'Geçiş commit edildiyse o commit için git revert kullan.') }
+        if ($undo.Blocked.Count -gt 0) { throw ('Geri almayı yarıda bırakacak engeller var; hiçbir şey geri alınmadı:' + [Environment]::NewLine + ($undo.Blocked -join [Environment]::NewLine)) }
         if (-not $Uygula) { Write-Output 'Kuru çalıştırma: hiçbir dosya yazılmadı. Geri almak için -Uygula ekle.'; exit 0 }
         # Geri alma da kesilebilir; bitene kadar günlük yarım geçiş gösterir ve aynı komut kaldığı yerden sürer.
-        Save-MigrationLog $lastMigration.Directory 'basladi' $lastMigration.FromVersion $lastMigration.ToVersion $lastMigration.Operations
-        $undone = Undo-Migration $targetRoot $lastMigration.Directory $lastMigration.Operations
-        Save-MigrationLog $lastMigration.Directory 'geri-alindi' $lastMigration.FromVersion $lastMigration.ToVersion $lastMigration.Operations
-        Write-Output ('Geçiş geri alındı: ' + $undone + ' işlem. Dosyalar geçişten önceki hâlinde.')
+        try {
+            Save-MigrationLog $lastMigration.Directory 'basladi' $lastMigration.FromVersion $lastMigration.ToVersion $lastMigration.Operations
+            Undo-Migration $targetRoot $lastMigration.Directory $lastMigration.Operations
+            Save-MigrationLog $lastMigration.Directory 'geri-alindi' $lastMigration.FromVersion $lastMigration.ToVersion $lastMigration.Operations
+        } catch {
+            $stateReported = $true
+            throw ('Geri alma bitmedi; ' + $undo.Steps.Count + ' işlemden ' + $undoneSteps + ' tanesi geri alındı: ' + $_.Exception.Message + [Environment]::NewLine + 'Engeli kaldırıp aynı komutu yeniden çalıştır, kaldığı yerden sürer: ' + $undoCommand)
+        }
+        Write-Output ('Geçiş geri alındı: ' + $undoneSteps + ' işlem. Dosyalar geçişten önceki hâlinde.')
         exit 0
     }
     if ($null -ne $lastMigration -and $lastMigration.State -eq 'basladi') { throw ('Yarım kalmış bir geçiş var. Önce geri al: ' + $undoCommand) }
@@ -330,7 +352,7 @@ try {
     $sourceFiles.Add([pscustomobject]@{path='surum.json'; sha256=(Get-BytesHash $versionBytes)})
     $sourceFiles.Add([pscustomobject]@{path='kur.ps1'; sha256=(Get-BytesHash ([IO.File]::ReadAllBytes($kurScriptPath)))})
     $sourceFiles.Add([pscustomobject]@{path='guncelle.ps1'; sha256=(Get-BytesHash ([IO.File]::ReadAllBytes($PSCommandPath)))})
-    $sourceFiles.Add([pscustomobject]@{path='gecis.ps1'; sha256=(Get-BytesHash ([IO.File]::ReadAllBytes($migrationScriptPath)))})
+    $sourceFiles.Add([pscustomobject]@{path='gecis.ps1'; sha256=(Get-BytesHash $migrationBytes)})
 
     # CLAUDE.md ve GEMINI.md metinleri kur.ps1 ile aynı olmalı.
     $claudeText = "@AGENTS.md`n"
@@ -365,11 +387,8 @@ try {
             else {
                 $entry.Action = 'Ekle'; $entry.Bytes = $item.bytes
                 # Üst yollardan biri dosyaysa yazma aşamasında kısmi durum oluşmasın diye şimdi yakala.
-                $ancestor = [IO.Path]::GetDirectoryName($item.path)
-                while (-not [string]::IsNullOrEmpty($ancestor) -and (Test-InDirectory $ancestor $targetRoot)) {
-                    if ((Test-Path -LiteralPath $ancestor) -and -not (Test-Path -LiteralPath $ancestor -PathType Container)) { $problems.Add('Üst yol dosya: ' + $ancestor); break }
-                    $ancestor = [IO.Path]::GetDirectoryName($ancestor)
-                }
+                $blockingParent = Get-BlockingParent $targetRoot $item.path
+                if ($null -ne $blockingParent) { $problems.Add('Üst yol dosya: ' + $blockingParent) }
             }
             continue
         }
@@ -451,7 +470,6 @@ try {
         foreach ($row in $plan) { if ($row.Rel -eq 'docs/DURUM.md') { $row.Action = 'Gecis' } }
         [byte[]]$migratedRecord = New-RecordBytes $plan.ToArray() @($recordOrder | Where-Object { $payloadPaths.ContainsKey($_) })
         $operations = $migration.Operations.ToArray() + [pscustomobject]@{ Kind = 'degistir'; Path = '.ai-sablon/kurulum.json'; From = $null; Bytes = $migratedRecord; Hash = (Get-BytesHash $migratedRecord); OldHash = (Get-BytesHash $recordBytes); Note = '' }
-        if (Test-ReadOnlyFile $recordPath) { throw 'Salt okunur dosya: .ai-sablon/kurulum.json' }
         Invoke-Migration $targetRoot (Get-FreeBackupDirectory $targetRoot) $record.templateVersion $version.version $operations
         Write-Output ('Geçiş tamamlandı: ' + $operations.Count + ' işlem.')
         Write-Output ('Sıradaki: farkı gözden geçir, commit et, sonra ajana "' + $migrationJob + ' işini uygula" de.')
@@ -484,31 +502,33 @@ try {
         foreach ($orphan in $orphans) { Write-Output ('  ' + $orphan) }
     }
 
+    # --- Yazma öncesi son kontrol (kuru çalıştırma da aynı engelde durur) ---
+    $backupName = [IO.Path]::GetFileName((Get-FreeBackupDirectory $targetRoot))
+    $manualPath = Get-PackagePath $targetRoot '.ai-sablon/yeni-AGENTS-ortak.md'
+    Assert-UnredirectedPath $manualPath
+
+    $overwrites = New-Object 'Collections.Generic.List[object]'
+    foreach ($row in $plan) { if ($row.Action -eq 'Guncelle' -or $row.Action -eq 'AgentsGuncelle') { $overwrites.Add([pscustomobject]@{ Rel = $row.Rel; Path = $row.Path; ExpectedHash = $row.CurHash }) } }
+    $manualExists = ($null -ne $agentsManualBytes) -and (Test-Path -LiteralPath $manualPath)
+    if ($manualExists) { $overwrites.Add([pscustomobject]@{ Rel = '.ai-sablon/yeni-AGENTS-ortak.md'; Path = $manualPath; ExpectedHash = (Get-BytesHash ([IO.File]::ReadAllBytes($manualPath))) }) }
+
+    $versionChanged = ($record.templateVersion -ne $version.version)
+    $anyChange = @($plan | Where-Object { $_.Action -in @('Ekle', 'Guncelle', 'AgentsGuncelle') }).Count -gt 0
+    $refreshNeeded = @($plan | Where-Object { $_.Action -eq 'Ayni' -and $recordedHashes.ContainsKey($_.Rel) -and ($recordedHashes[$_.Rel] -ne $_.CurHash -or ($recordedLfHashes.ContainsKey($_.Rel) -and $recordedLfHashes[$_.Rel] -ne $_.CurLfHash)) }).Count -gt 0
+    # Değer aynı kalsa da eski alanın yeni LF alanına taşınması kaydı yenilemeyi gerektirir.
+    $commonChanged = ($finalCommonLf -ne $recordedCommonLf) -or ($null -ne $finalCommonLf -and $null -ne $record.PSObject.Properties['agentsCommonSha256'])
+    $writeRecord = $anyChange -or $versionChanged -or $refreshNeeded -or $commonChanged
+    if ($writeRecord) { $overwrites.Add([pscustomobject]@{ Rel = '.ai-sablon/kurulum.json'; Path = $recordPath; ExpectedHash = (Get-BytesHash $recordBytes) }) }
+
+    # Kayıt ve elle birleştirme dosyası salt okunursa yazmadan önce dur (yarım güncelleme olmasın).
+    if ($overwrites.Count -gt 0 -and (Test-Path -LiteralPath (Get-PackagePath $targetRoot '.ai-sablon/yedek') -PathType Leaf)) { throw 'Klasör yerine dosya var: .ai-sablon/yedek' }
+    if ($writeRecord -and (Test-ReadOnlyFile $recordPath)) { throw 'Salt okunur dosya, hiçbir dosya değiştirilmedi: .ai-sablon/kurulum.json' }
+    if ($manualExists -and (Test-ReadOnlyFile $manualPath)) { throw 'Salt okunur dosya, hiçbir dosya değiştirilmedi: .ai-sablon/yeni-AGENTS-ortak.md' }
+
     if (-not $Uygula) {
         Write-Output 'Kuru çalıştırma: hiçbir dosya yazılmadı. Uygulamak için -Uygula ekle.'
     } else {
         # --- Uygulama ---
-        $backupName = [IO.Path]::GetFileName((Get-FreeBackupDirectory $targetRoot))
-        $manualPath = Get-PackagePath $targetRoot '.ai-sablon/yeni-AGENTS-ortak.md'
-        Assert-UnredirectedPath $manualPath
-
-        $overwrites = New-Object 'Collections.Generic.List[object]'
-        foreach ($row in $plan) { if ($row.Action -eq 'Guncelle' -or $row.Action -eq 'AgentsGuncelle') { $overwrites.Add([pscustomobject]@{ Rel = $row.Rel; Path = $row.Path; ExpectedHash = $row.CurHash }) } }
-        $manualExists = ($null -ne $agentsManualBytes) -and (Test-Path -LiteralPath $manualPath)
-        if ($manualExists) { $overwrites.Add([pscustomobject]@{ Rel = '.ai-sablon/yeni-AGENTS-ortak.md'; Path = $manualPath; ExpectedHash = (Get-BytesHash ([IO.File]::ReadAllBytes($manualPath))) }) }
-
-        $versionChanged = ($record.templateVersion -ne $version.version)
-        $anyChange = @($plan | Where-Object { $_.Action -in @('Ekle', 'Guncelle', 'AgentsGuncelle') }).Count -gt 0
-        $refreshNeeded = @($plan | Where-Object { $_.Action -eq 'Ayni' -and $recordedHashes.ContainsKey($_.Rel) -and ($recordedHashes[$_.Rel] -ne $_.CurHash -or ($recordedLfHashes.ContainsKey($_.Rel) -and $recordedLfHashes[$_.Rel] -ne $_.CurLfHash)) }).Count -gt 0
-        # Değer aynı kalsa da eski alanın yeni LF alanına taşınması kaydı yenilemeyi gerektirir.
-        $commonChanged = ($finalCommonLf -ne $recordedCommonLf) -or ($null -ne $finalCommonLf -and $null -ne $record.PSObject.Properties['agentsCommonSha256'])
-        $writeRecord = $anyChange -or $versionChanged -or $refreshNeeded -or $commonChanged
-        if ($writeRecord) { $overwrites.Add([pscustomobject]@{ Rel = '.ai-sablon/kurulum.json'; Path = $recordPath; ExpectedHash = (Get-BytesHash $recordBytes) }) }
-
-        # Kayıt ve elle birleştirme dosyası salt okunursa yazmadan önce dur (yarım güncelleme olmasın).
-        if ($writeRecord -and (Test-ReadOnlyFile $recordPath)) { throw 'Salt okunur dosya, hiçbir dosya değiştirilmedi: .ai-sablon/kurulum.json' }
-        if ($manualExists -and (Test-ReadOnlyFile $manualPath)) { throw 'Salt okunur dosya, hiçbir dosya değiştirilmedi: .ai-sablon/yeni-AGENTS-ortak.md' }
-
         if ($overwrites.Count -eq 0 -and $null -eq $agentsManualBytes -and -not $anyChange) {
             Write-Output 'Güncellenecek bir şey yok.'
         } else {
@@ -562,9 +582,8 @@ try {
     }
 } catch {
     [Console]::Error.WriteLine(('Güncelleme başarısız: ' + $_.Exception.Message))
-    if ($migrationBroken) {
-        [Console]::Error.WriteLine('Proje yarım geçişte kaldı. Yedekler ve günlük .ai-sablon/yedek altında.')
-    } elseif ($writeStarted) {
+    if ($stateReported) { exit 1 }
+    if ($writeStarted) {
         [Console]::Error.WriteLine('Tamamlanmamış işlem; otomatik silme veya geri alma yapılmadı.')
         [Console]::Error.WriteLine(('Değişen dosyalar ve yedekler:' + [Environment]::NewLine + ($changeLog -join [Environment]::NewLine)))
         [Console]::Error.WriteLine(('Oluşan klasörler:' + [Environment]::NewLine + ($createdDirectories -join [Environment]::NewLine)))

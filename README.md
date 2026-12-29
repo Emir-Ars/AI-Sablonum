@@ -202,17 +202,17 @@ v0.2.0 ile v0.5.0 arası projeler aşama düzenini (`docs/aktif-asama/`, `docs/k
 | Eski dosya | Geçişte ne olur |
 |---|---|
 | `AGENTS.md` | Ortak kısım yenilenir, "Projeye özel kurallar" bayt bayt kalır |
-| `docs/kurallar/` ve boş `docs/aktif-asama/` | `docs/arsiv/eski-duzen/` altına taşınır. Kendi eklediğin dosya (`proje-*.md`) yerinde kalır |
-| `docs/KARARLAR.md` | Her dizin satırı yeni tabloda bir satır olur; elenen yaklaşımlar ve kendi açtığın bölümler aynen geçer. Eski dosya tam metinleriyle arşivde durur |
+| `docs/kurallar/` ve boş `docs/aktif-asama/` | `docs/arsiv/eski-duzen/` altına taşınır. Kendi eklediğin dosya (`proje-*.md`) yerinde kalır, içinde hiçbir şey olmayan klasörler silinir |
+| `docs/KARARLAR.md` | Her dizin satırı yeni tabloda bir satır olur; elenen yaklaşımlar ve kendi açtığın bölümler aynen geçer, yalnız eski karar başlıklarına ve taşınan dosyalara giden bağlantılar arşivdeki yeri gösterir. Eski dosya tam metinleriyle arşivde durur |
 | `docs/DURUM.md` | Yeniden yazılır, eskisi arşivde durur |
 | `docs/ACIK_KONULAR.md` | Dolu ise yerinde kalır; maddelerini ajan kararlara, "Tuzaklar" ve "Borçlar" bölümlerine dağıtır |
 | `docs/PROJE.md`, `docs/YOL_HARITASI.md` | Yerinde kalır; ajan yeni başlıklara geçirir. `PROJE.md` dosyasının bir kopyası arşive girer |
 | `docs/aktif-asama/arastirma/` | Belgelerin `docs/arastirma/` altına taşınır |
 | `docs/arsiv/`, `docs/arastirma/` | Dokunulmaz |
 
-- **Durduran durumlar:** açık aşama, commit edilmemiş değişiklik, `AGENTS.md` ortak kısmında kendi değişikliğin, dolu hedef ad, UTF-8 olmayan aşama dosyası. Hepsi tek seferde listelenir.
+- **Durduran durumlar:** açık aşama, commit edilmemiş değişiklik, `AGENTS.md` ortak kısmında kendi değişikliğin, dolu hedef ad, salt okunur dosya, klasör olması gereken yerde duran dosya, UTF-8 olmayan aşama dosyası. Kuru çalıştırma da aynı engellerde durur.
 - **Yarıda kalırsa:** hata olursa betik yaptığını kendisi geri alır. Bilgisayar kapanırsa sonraki çalıştırma bunu fark eder ve aşağıdaki komutu ister.
-- **Geri alma:** `guncelle.ps1 -TargetDirectory "C:\Projeler\ProjeAdi" -GeriAl -Uygula` projeyi geçişten önceki hâline döndürür (`-Uygula` olmadan yalnız söyler). Geçişten sonra değişen dosya varsa hiçbirine dokunmaz ve adını yazar; o durumda geçiş commit'i için `git revert` kullan.
+- **Geri alma:** `guncelle.ps1 -TargetDirectory "C:\Projeler\ProjeAdi" -GeriAl -Uygula` projeyi geçişten önceki hâline döndürür (`-Uygula` olmadan yalnız söyler). Geçişten sonra değişen dosya varsa hiçbirine dokunmaz ve adını yazar; o durumda geçiş commit'i için `git revert` kullan. Salt okunur dosyada da baştan durur. Başka programın açık tuttuğu bir dosya yüzünden ortasında kalırsa kaç işlemi geri aldığını söyler; dosyayı kapatıp aynı komutu yeniden çalıştırınca kaldığı yerden bitirir.
 - **CI:** eski betikleri çağıran dosyalar raporda uyarı olarak çıkar. `sablon-kontrol.ps1` çalıştıran bir CI adımı geçişten sonra kırılır; yerine `kontrol.py` adımını koy.
 
 Yeni `kur.ps1` eski düzendeki projeye kurulum yapmaz. v0.1.0 geçişi desteklenmez.
