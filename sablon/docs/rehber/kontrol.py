@@ -49,7 +49,7 @@ DEFAULTS = {
     "fileLimits": {},  # {"AGENTS.md": {"maxBytes": 6000, "maxLines": 80}}
     "longFileLines": 600,
     "evidenceIgnore": ["*.md"],  # Değişince testleri yeniden koşmak gerekmeyen dosyalar; "*" alt klasörleri de kapsar.
-    # Boyut sınırı olan, açıklama yazılan ve gizli bilgi taşıyan dosyalar yine de izlenir.
+    # Buna uysa da boyut sınırı olan veya gizli bilgi taşıyan dosya tümüyle, açıklama dosyası açıklama satırlarıyla izlenir.
 }
 COMMAND_KEYS = {"name", "run", "runWindows", "timeoutSeconds"}
 DEFAULT_TIMEOUT = 900
@@ -562,10 +562,15 @@ def read_reasons(changes, patterns):
     for change in changes:
         if any(fnmatchcase(change.path, pattern) for pattern in patterns):
             for line in Counter(lines_of(change.new)) - Counter(lines_of(change.old)):
-                match = re.match(r"^\W*(F-[0-9a-f]{8})\b\W*(.*)$", line)
-                if match and len(match.group(2).strip()) >= MIN_REASON:
-                    reasons[match.group(1)] = match.group(2).strip()
+                reasons.update(reason_in(line))
     return reasons
+
+
+def reason_in(line):
+    """Satır geçerli bir açıklamaysa {kimlik: neden}, değilse boş."""
+    match = re.match(r"^\W*(F-[0-9a-f]{8})\b\W*(.*)$", line)
+    reason = match.group(2).strip() if match else ""
+    return {match.group(1): reason} if len(reason) >= MIN_REASON else {}
 
 
 def scan(root, config, base, places):
@@ -676,9 +681,14 @@ def snapshot(root, config, places):
         else:
             continue
         ignored = any(fnmatchcase(name, pattern) for pattern in config["evidenceIgnore"])
-        watched = name in limited or any(fnmatchcase(name, place) for place in places)
-        if not ignored or watched or SECRET.search(to_text(body)):
-            files[name] = hashlib.sha256(body).hexdigest()
+        if ignored and name not in limited and not SECRET.search(to_text(body)):
+            # İş dosyasına not yazmak yeşili bozmasın; açıklamayı silmek veya değiştirmek bozsun.
+            explains = any(fnmatchcase(name, place) for place in places)
+            reasons = [reason_in(line) for line in lines_of(to_text(body))] if explains else []
+            if not any(reasons):
+                continue
+            body = json.dumps([reason for reason in reasons if reason]).encode()
+        files[name] = hashlib.sha256(body).hexdigest()
     return files
 
 

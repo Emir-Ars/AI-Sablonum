@@ -308,6 +308,48 @@ class Freshness(Project):
                 (self.root / path).unlink()
                 self.fresh(1, "değişti")
 
+    def test_plain_note_in_a_job_file_stays_fresh(self):
+        self.write("app.py", "import os  # noqa: F401\n")
+        found = re.search(r"F-[0-9a-f]{8}", self.expect(1, args=["--fark"])).group()
+        reason = f"- `{found}`: os, eklentiler yüklenirken yan etkisi için gerekiyor."
+        job = f"# İş\n\n- [ ] Kontrol\n{reason}\n"
+        self.write("docs/isler/is.md", job)
+        self.expect(0, "1 açıklanmış")
+        still_fresh = {
+            "düz not": job + "\nKontrol yeşil, inceleme bekliyor.\n",
+            "işaretlenen madde": job.replace("[ ]", "[x]"),
+            "geçersiz kısa açıklama": job + "F-12345678: kısa\n",
+            "satır sonu": job.replace("\n", "\r\n"),
+        }
+        for name, text in still_fresh.items():
+            with self.subTest(name):
+                self.write("docs/isler/is.md", text)
+                self.fresh(0, "geçerli")
+        with self.subTest("açıklamasız yeni iş dosyası"):
+            self.write("docs/isler/baska.md", "# Başka iş\n")
+            self.fresh(0, "geçerli")
+        stale = {
+            "satırı silinen açıklama": job.replace(reason + "\n", ""),
+            "değişen açıklama": job.replace("eklentiler", "modüller"),
+            "eklenen açıklama": job + "F-12345678: sonradan eklenen, yeterince uzun bir açıklama.\n",
+            "gizli bilgi": job + "AKIA" + "ABCDEFGHIJKLMNOP\n",
+        }
+        for name, text in stale.items():
+            with self.subTest(name):
+                self.write("docs/isler/is.md", text)
+                self.fresh(1, "değişti")
+
+    def test_limited_or_unignored_reason_file_is_watched_whole(self):
+        command = [{"name": "testler", "run": "{python} kos.py"}]
+        self.configure(commands=command, explanationFiles=["docs/isler/*.md", "*.py"], fileLimits={"docs/isler/is.md": {"maxLines": 50}})
+        self.write("docs/isler/is.md", "# İş\n")
+        self.commit("ayar")
+        for path, text in {"docs/isler/is.md": "# İş\n\nNot.\n", "app.py": "def topla(a, b):\n    return b + a\n"}.items():
+            with self.subTest(path):
+                self.expect(0)
+                self.write(path, text)
+                self.fresh(1, "değişti")
+
     def test_secret_added_to_an_ignored_document_is_stale(self):
         self.write("README.md", "belge\n")
         self.expect(0)
