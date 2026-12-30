@@ -83,7 +83,7 @@ Bu modellerin hiçbirinde `Low` ve `Medium` önerilmez.
 | **Kodu Claude yazdıysa** *(Opus 5.6 veya Fable 5.2)* | **GPT-6.2 Astra** (`Max`) — **96** veya **GPT-6.3 Astra** (`Max`) — **96** | İkisi berabere. Başka aileden oldukları için Claude'un kaçırdığını görme ihtimalleri daha yüksek. 6.2: R `%77,4` / P `%90,0` · 6.3: R `%73,1` / P `%92,4`, gizli hata bulmada birinci (`64,7`/105) |
 | **Kodu Claude dışı bir model yazdıysa** | **Claude Opus 5.6** (`Max`) — **98** | R `%77,1` / P `%91,1` *(`Xhigh`'da ölçüldü)*; gizli hata bulmada `64,3`/105 |
 | Kodu Claude yazdı ve yalnız Claude varsa | Yazan Opus 5.6 ise **Claude Fable 5.2** (`Max`) — **94** · yazan Fable 5.2 ise **Claude Opus 5.6** (`Max`) — **98** | Fable: gizli hata bulmada `58,0`/105; Opus 5.5 `41,7` |
-| **Claude + Antigravity varsa** *(kodu Claude yazdı)* | `Hafif`: **Gemini 4 Neon** (`Xhigh`) — **95** · `Zorunlu`: Neon **ve** kodu yazmayan öteki Claude (Opus yazdıysa **Fable 5.2** `Max` — **94**), birbirinden habersiz | Neon ile Fable'ın puanı berabere; Neon başka aileden olduğu için öne yazıldı. Nedeni aşağıdaki "Neden iki farklı firma?" notunda, nasıl yapılacağı sonraki bölümde |
+| **Claude + Antigravity varsa** *(kodu Claude yazdı)* | `Hafif` ve `Zorunlu`: **iki göz birden**, aynı anda ve birbirinden habersiz. **Gemini 4 Neon** (`Xhigh`) — **95** **ve** kodu yazmayan öteki Claude: Opus yazdıysa **Fable 5.2** (`Max`) — **94**, Fable yazdıysa **Opus 5.6** (`Max`) — **98** | Biri başka firmadan, biri aynı firmadan; nedeni aşağıdaki "Neden iki farklı firma?" notunda. Nasıl yapılacağı "Otomatik İnceletme" bölümünde |
 | Yalnız Codex varsa | **GPT-6.2 Astra** veya **GPT-6.3 Astra** (`Max`) | Kodu yazan hangisiyse diğerini seç |
 | Yalnız Antigravity varsa | **Gemini 4 Neon** (`Xhigh`) — **95** | R `%75,2` / P `%86,0` *(`High`'da ölçüldü)*; gizli hata bulmada `60,4`/105 |
 | Güvenlik açığı arama | **Gemini 4 Neon** veya **GPT-6.3 Astra** | `SEC-bench Pro` `%90,5` / `%89,9`; Claude modelleri bu testte ölçülmedi |
@@ -96,7 +96,9 @@ Bu modellerin hiçbirinde `Low` ve `Medium` önerilmez.
 
 Test sonucunu her zaman terminal çıktısından doğrula. GPT modelleri doğrudan API'de engelle karşılaştığında bunu yaklaşık beşte bir oranında gizledi (Bölüm 4).
 
-### Kopyala-Yapıştır İkinci Göz İnceleme İstemi (`incele.md`)
+### Elle İnceletme: İstemi Öteki Araca Sen Yapıştırırsın (her araçla)
+
+**Claude ve Antigravity aboneliğin birlikteyse bunu değil, sonraki "Otomatik İnceletme" bölümünü kullan.** Aynı işte ikisini birden kullanma; aynı incelemeyi iki kez yaptırmış olursun.
 
 Yeni düzende `"3.1'i uygula."` dediğin ajan, `Hafif` ve `Zorunlu` işte incelemeyi de kendisi yaptırır. Bu istem, **incelemeyi başka bir araçta kendin açacağın zaman** içindir (ör. Codex veya Antigravity penceresi; model için üstteki tabloya bak). Sıra şöyledir:
 
@@ -118,44 +120,50 @@ Salt okunur bağımsız inceleme yap (`docs/rehber/incele.md` ve `AGENTS.md` sı
 
 > *Not:* `Zorunlu` işin **kod öncesi tasarım incelemesinde** fark yerine iş dosyasını ("Notlar" hariç) ve gereken arayüzleri ver. **Düzeltmeden sonra** yalnız düzeltilen yeri yeniden incelet: bulguyu, düzeltmenin farkını ve bulguyu yakalayan testi ver.
 
-### Claude, Gemini'ye Nasıl İncelettirir? (Claude + Antigravity aboneliği)
+### Otomatik İnceletme: Claude İki İncelemeyi Kendisi Yaptırır (Claude + Antigravity aboneliği)
 
-Claude, bilgisayardaki `agy` aracını (Antigravity'nin komut satırı sürümü) kendisi çalıştırıp Gemini'nin cevabını okuyabilir; iki pencere arasında metin taşıman gerekmez. **İş bölümü:** Claude yazar, Neon yalnız bulgu bildirir, Claude her bulguyu kanıtlayıp öyle düzeltir. Neon'a aynı kodu yazdırma veya düzelttirme.
+Claude, bilgisayardaki `agy` aracını (Antigravity'nin komut satırı sürümü) kendisi çalıştırıp Gemini'nin cevabını okuyabilir; iki pencere arasında metin taşıman gerekmez. **İş bölümü:** kodu yazan Claude iki göz açar: Neon ve kodu yazmayan öteki Claude. İkisi aynı anda, birbirinden habersiz inceler ve yalnız bulgu bildirir. Yazan Claude iki listeyi birleştirir, her bulguyu kanıtlayıp öyle düzeltir. İnceleyenlere kod yazdırma veya düzelttirme.
+
+**Neden kendi aralarında anlaşmıyorlar?** Tartışıp uzlaşırlarsa biri ötekini yanlış yere ikna edebilir ve gerçek bir hata "anlaştık" diye kapanabilir. Bu yüzden son sözü uzlaşma değil kanıt söyler: yalnız birinin gördüğü bulgu da sınanır, çelişkide test karar verir, test çözemezse sana sorulur.
 
 Claude oturumuna `"3.1'i uygula."` ile **aynı mesajda** şunu yapıştır (sonradan yapıştırırsan Claude incelemeyi çoktan kendi alt ajanına yaptırmış olabilir):
 
 ```text
-Bu işin bağımsız incelemesini Gemini'ye yaptır. Gemini yalnız bulgu yazar; kodu sen düzeltirsin.
+Bu işin bağımsız incelemesini aynı anda iki inceleyene yaptır. İkisi de yalnız bulgu yazar; kodu sen düzeltirsin.
+- Birinci inceleyen: Gemini (aşağıdaki komutla).
+- İkinci inceleyen: kodu yazmayan öteki Claude (sen Opus 5.6 isen Fable 5.2, Fable 5.2 isen Opus 5.6); `max` effort ile, bu sohbeti görmeyen, salt okunur bir alt ajan olarak.
+İnceleyenler birbirinin bulgusunu görmesin ve birbiriyle tartışmasın.
 
 Kaç tur (iş dosyasındaki `İnceleme` satırına göre):
-- `Yok`: Gemini'yi çağırma.
+- `Yok`: ikisini de çağırma.
 - `Hafif`: bir tur, kod bitip `kontrol` yeşil olunca.
-- `Zorunlu`: iki tur; önce kod yazmadan tasarım, sonra kod. Her turda ayrıca kodu yazmayan öteki Claude'u (sen Opus 5.6 isen Fable 5.2, Fable 5.2 isen Opus 5.6) `max` effort ile ayrı, salt okunur bir alt ajan olarak çalıştır. İki inceleyen birbirinin bulgusunu görmesin.
+- `Zorunlu`: iki tur; önce kod yazmadan tasarım, sonra kod.
 
 Her turda:
 1. `docs/rehber/incele.md` "Nasıl yapılır" bölümüne göre dar bir inceleme istemi hazırla. Kendi "çalışıyor" yorumunu yazma.
-   - İlk satır: "Bu oturumda terminal komutu ve dosya yazma kapalı; run_command'ı hiç deneme. Dosyaları yalnız dosya okuma aracıyla aç. `docs/DURUM.md` ve `docs/isler/` altını açma; iş dosyasının gereken kısmı aşağıda."
+   - Gemini'nin istemindeki ilk satır: "Bu oturumda terminal komutu ve dosya yazma kapalı; run_command'ı hiç deneme. Dosyaları yalnız dosya okuma aracıyla aç. `docs/DURUM.md` ve `docs/isler/` altını açma; iş dosyasının gereken kısmı aşağıda."
    - Her turda: iş dosyasının metni ("Notlar" ve "Sonuç" hariç), gereken arayüzlerin dosya ve satır aralıkları.
    - Kod turunda ayrıca: `git diff --merge-base main -- . ':(exclude)docs/isler' ':(exclude)docs/DURUM.md'` çıktısının tamamı ve `git ls-files --others --exclude-standard` ile bulunan yeni dosyaların içeriği. Ana dalın adı farklıysa `main` yerine onu yaz; iş doğrudan ana dalda commit'lendiyse işin ilk commit'inden bir öncekini yaz. Dalda başka işler varsa yalnız bu işin kısmını al.
-2. Proje dışındaki geçici bir klasöre istemi `istem.md`, şu ayarı da `salt-okunur.json` adıyla yaz:
+   - Öteki Claude'a aynı içeriği ver; yalnız ilk satır yerine şunu yaz: "Salt okunur çalış: dosya değiştirme, Git yazma işlemi yapma. `docs/DURUM.md` ve `docs/isler/` altını açma; iş dosyasının gereken kısmı aşağıda."
+2. Proje dışındaki geçici bir klasöre Gemini'nin istemini `istem.md`, şu ayarı da `salt-okunur.json` adıyla yaz:
    {"permissions": {"deny": ["command(*)", "write_file(*)", "execute_url(*)", "mcp(*)"]}}
 3. `istem.md` 30 bin karakteri geçiyorsa (Windows'ta komut en çok yaklaşık 32 bin karakter olabilir) yeni dosyaların içeriğini çıkar, yalnız yollarını yaz; Gemini onları kendisi okur. Hâlâ uzunsa dur, kaç parçaya böleceğini söyle ve bana sor.
-4. Proje kökünde Git Bash ile, arka planda bir kez çalıştır (GECICI yerine `C:/...` biçiminde tam yol yaz):
+4. İki incelemeyi birlikte başlat ve ikisi de bitene kadar projede dosya değiştirme. Öteki Claude'u alt ajan olarak aç; Gemini'yi proje kökünde Git Bash ile, arka planda bir kez çalıştır (GECICI yerine `C:/...` biçiminde tam yol yaz):
    MSYS_NO_PATHCONV=1 "$HOME/.gemini/bin/agy.exe" --settings "GECICI/salt-okunur.json" --model gemini-4-neon-xhigh --print-timeout 15m -p "$(cat "GECICI/istem.md")" </dev/null > "GECICI/cevap.md"
-5. Cevap boşsa veya yalnız giriş cümlesiyse inceleme yapılmamış say ve nedenini bana söyle; aynı turu yeniden çağırmadan önce sor.
-6. `git status` ile Gemini'nin dosya değiştirmediğini doğrula. Her bulguyu kodda veya testle sına. Yalnız kanıtlananı, mümkünse onu yakalayan testle birlikte düzelt.
+5. Bir inceleyenin cevabı boşsa veya yalnız giriş cümlesiyse onun incelemesini yapılmamış say ve nedenini bana söyle. Gemini'yi aynı tur için yeniden çağırmadan önce sor. `Zorunlu` işte iki incelemeden biri eksikken işi bitirmeden önce de sor.
+6. `git status` ve `git diff` çıktısını inceleme öncesiyle karşılaştır; inceleyenlerin dosya değiştirmediğini doğrula. Sonra iki listeyi birleştir ve her bulguyu kodda veya testle sına. Yalnız birinin bulduğunu da sına; "öteki görmedi" diye eleme, "ikisi de söyledi" diye kanıtlanmış sayma. İkisi çelişirse testle karar ver; test çözemezse bana sor. Yalnız kanıtlananı, mümkünse onu yakalayan testle birlikte düzelt.
 7. Düzeltme yaptıysan yalnız düzeltilen yeri temiz, salt okunur bir Claude alt ajanına yeniden incelet: bulguyu, düzeltmenin farkını ve testi ver. Gemini'yi bunun için yeniden çağırmak istersen önce sor.
-8. Kimin incelediğini, bulguları ve sonucu iş dosyasının "Sonuç" bölümüne yaz.
+8. Kanıtlanmış bir bulgu açıkken işi `Bitti` yapma. Kimlerin incelediğini, hangi bulguyu kimin bulduğunu ve sonucu iş dosyasının "Sonuç" bölümüne yaz.
 ```
 
-- **Her seferinde yapıştırmak istemezsen:** Yeni düzen projeye özel rehbere izin veriyor. İstemi yapıştırıp bir kez şunu söyle: *"Bu istemi `docs/rehber/proje-inceleme.md` dosyasına yaz. `AGENTS.md` 'Projeye özel kurallar' bölümüne şu satırı ekle: Claude Code'da `Hafif` ve `Zorunlu` işin incelemesi `docs/rehber/proje-inceleme.md` ile yapılır; başka araçta yalnız `docs/rehber/incele.md` geçerlidir."* Ondan sonra `"3.1'i uygula."` yeter. "Claude Code'da" sözünü atlama: `AGENTS.md`'yi Codex ve Antigravity de okur, Neon kendi kodunu kendine inceletmeye kalkabilir. Bedeli: `Hafif` iş Gemini'yi bir kez, `Zorunlu` iş iki kez çağırır.
+- **Her seferinde yapıştırmak istemezsen:** Yeni düzen projeye özel rehbere izin veriyor. İstemi yapıştırıp bir kez şunu söyle: *"Bu istemi `docs/rehber/proje-inceleme.md` dosyasına yaz. `AGENTS.md` 'Projeye özel kurallar' bölümüne şu satırı ekle: Claude Code'da `Hafif` ve `Zorunlu` işin incelemesi `docs/rehber/proje-inceleme.md` ile yapılır; başka araçta yalnız `docs/rehber/incele.md` geçerlidir."* Ondan sonra `"3.1'i uygula."` yeter. "Claude Code'da" sözünü atlama: `AGENTS.md`'yi Codex ve Antigravity de okur, Neon kendi kodunu kendine inceletmeye kalkabilir. Bedeli: `Hafif` iş Gemini'yi bir kez, `Zorunlu` iş iki kez çağırır; her turda bir de Claude alt ajanı çalışır.
 - **Yasak ayarını atlama.** Antigravity'de daha önce verdiğin kalıcı izinler (ör. `git push`) burada da geçerlidir. Ayar yalnız o çağrıda çalışır, kayıtlı izinlerini değiştirmez; yasak izinden üstündür.
 - **İstemi dosyadan okutma, `--mode plan` kullanma.** İlk deneme böyleydi: Neon yasağı görmeden komut denedi, `agy` bütün işi iptal etti ve yine de başarılı (`0`) çıkış kodu verdi. Bu yüzden çıkış koduna değil cevabın içeriğine bak.
 - **Hesap kuralı:** Google, değiştirilmemiş `agy`'nin başka bir ajandan çağrılmasına açıkça izin veriyor. Yasak olan, Antigravity girişini proxy gibi araçlarla başka programa taşımak; bunu yapan araçları kurma.
 - **Denendi mi?** İki kez, ikisi de bu depoda:
   - *25 Aralık 2026 (`agy 1.6.4`), kod incelemesi:* yaklaşık 5 dakika sürdü, 5 saatlik hakkın yaklaşık `%2`'sini harcadı. Neon'un bulgularından seçilen 10 karşı örneğin 10'u da PowerShell 5.1'de doğrulandı.
   - *30 Aralık 2026 (`agy 1.6.6`), bu rehberin kullanım kısmının incelemesi:* 9,5 dakika sürdü, hiçbir dosya değişmedi, harcanan hak ölçülmedi. 12 bulgunun 12'si de doğrulandı ve düzeltildi; en önemlisi, eski istemdeki `git diff`'in sahnelenmiş ve commit edilmiş değişiklikleri göstermemesiydi.
-  - *Henüz denenmeyen:* yukarıdaki istem bu bulgulara göre değişti. İçindeki Git komutları ayrıca sınandı, ama istemin bütünü gerçek bir işte daha çalıştırılmadı.
+  - *Henüz denenmeyen:* yukarıdaki istem bu bulgulara göre değişti, sonra `Hafif` işe de ikinci göz olarak öteki Claude eklendi. İçindeki Git komutları ayrıca sınandı, ama istemin bütünü ve iki gözün aynı anda çalışması gerçek bir işte daha denenmedi.
 - **Giriş düşmüşse** komut hemen durup `agy login` ister.
 
 ---
