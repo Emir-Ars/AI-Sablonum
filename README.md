@@ -163,7 +163,7 @@ jobs:
 
 ## Kurulu projeyi güncelleme
 
-Daha önce `kur.ps1` ile kurduğun v0.6.0 veya yeni bir projeyi yeni şablon sürümüne getirmek için paketin kökünde:
+Daha önce `kur.ps1` ile kurduğun bir projeyi yeni şablon sürümüne getirmek için paketin kökünde (proje v0.6.0'dan eskiyse önce "Eski düzendeki projeler" bölümünü oku):
 
 ```powershell
 # Önce kuru çalıştırma: yalnız rapor verir, hiçbir dosya yazmaz
@@ -185,18 +185,37 @@ powershell.exe -NoProfile -File .\guncelle.ps1 -TargetDirectory "C:\Projeler\Pro
 
 - **Güvenlik:** üzerine yazılan her dosyanın eski hâli önce `.ai-sablon/yedek/<tarih-saat>/` altına kopyalanır. Hiçbir dosya silinmez. Yedek alınamazsa hiçbir dosya değiştirilmez. Kurulu sürüm paketten yeniyse güncelleme reddedilir. Yedekler ve elle birleştirme dosyası Git'te izlenmeyen dosya olarak görünür; istersen projenin `.gitignore` dosyasına `.ai-sablon/yedek/` ve `.ai-sablon/yeni-AGENTS-ortak.md` satırlarını ekle (kurucu ve güncelleyici `.gitignore` dosyasına yazmaz).
 - **Sınırlar:** yalnız satır sonu (CRLF/LF) farkı olan dosya "aynı" sayılır ve yeniden yazılmaz; içeriği kurulumdan beri değişmemiş ama satır sonu CRLF↔LF dönmüş rehber ve şablon dosyaları da yeni sürümde güncellenir ve hedef `.md` dosyasının CRLF biçimi korunur. Bunun dışındaki karşılaştırma bayt düzeyindedir: BOM eklenmiş veya içeriği değişmiş dosya "sen değiştirmişsin" diye raporlanır ve güvenli tarafta kalınır. Hedefte `.ai-sablon/kurulum.json` yoksa betik çıkış kodu 1 ile durur.
-- Betik yalnız `kur.ps1` ile kurulmuş projeler içindir ve yedekten geri yükleme yapmaz; geri almak için yedek klasöründeki dosyayı kendin kopyalarsın.
+- Betik yalnız `kur.ps1` ile kurulmuş projeler içindir. Eski düzenden geçiş dışında yedekten geri yükleme yapmaz; geri almak için yedek klasöründeki dosyayı kendin kopyalarsın.
 
 
-Güncellemeden sonra ajana şunu söyle: "Ortak kısım güncellendi. Projeye özel kurallarda ve docs/rehber/proje-*.md dosyalarında artık ortak kurala girmiş veya onunla çelişen maddeleri listele. Değişiklik yapma, önce listeyi göster." Silmek veya değiştirmek senin kararındır. `kontrol.py` yenilendiyse sonraki kontrol bunu `kontrol ayarı` bulgusu olarak gösterir; açıklaması `F-1a2b3c4d: şablon v0.6.1 güncellemesi ile kontrol.py yenilendi` gibi yazılır.
+Güncellemeden sonra ajana şunu söyle: "Ortak kısım güncellendi. Projeye özel kurallarda ve docs/rehber/proje-*.md dosyalarında artık ortak kurala girmiş veya onunla çelişen maddeleri listele. Değişiklik yapma, önce listeyi göster." Silmek veya değiştirmek senin kararındır. `kontrol.py` yenilendiyse sonraki kontrol bunu `kontrol ayarı` bulgusu olarak gösterir; açıklaması `F-1a2b3c4d: şablon v0.7.0 güncellemesi ile kontrol.py yenilendi` gibi yazılır.
 
 ### Eski düzendeki projeler
 
-v0.5.0 ve öncesi projeler aşama düzenini (`docs/aktif-asama/`, `docs/kurallar/`) kullanır. `guncelle.ps1` bu projelerde hiçbir dosyaya dokunmadan durur; yeni `kur.ps1` de var olan dosyalar yüzünden kurulum yapmaz. Yoksa yeni çekirdek ile eski rehberler aynı anda dururdu ve ajan iki farklı düzen okurdu.
+v0.2.0 ile v0.5.0 arası projeler aşama düzenini (`docs/aktif-asama/`, `docs/kurallar/`) kullanır. Aynı `guncelle.ps1` onları yeni düzene geçirir. Geçiş yalnız aşama kapalıyken yapılır; açık aşamada betik nedenini söyler ve hiçbir dosyaya dokunmaz. Açık aşamayı eski rehberlerle bitir, onlar projenin içinde çalışmaya devam eder.
 
-- Açık aşamayı eski düzende bitir. Kurulu rehberler, `sablon-kontrol.ps1` ve `arsivle.ps1` projenin içindedir ve çalışmaya devam eder.
-- Yeni düzene geçiş aşama kapanınca yapılacak. Bunun güncelleyici adımı henüz yok, ayrı bir değişiklikle gelecek.
-- Eski düzenin son paketi bu deponun `1fbceb1` commit'indedir. v0.2.0 ile v0.4.3 arası bir projeyi önce eski düzenin son hâline getirmek istersen o commit'teki `guncelle.ps1` kullanılır.
+1. Ajana "aşamayı kapat" de ve çıkan değişikliği commit et.
+2. Yukarıdaki kuru çalıştırmayı yap. Rapor her dosyanın nereye gideceğini, engelleri ve ajana kalan işleri yazar.
+3. `-Uygula` ile çalıştır, farkı gözden geçir ve commit et.
+4. Ajana "docs/isler/0-yeni-duzene-gecis.md işini uygula" de. Betik yalnız dosya taşır; anlam isteyen kısım bu işin ölçütleridir ve `docs/DURUM.md` iş bitene kadar onu gösterir.
+
+| Eski dosya | Geçişte ne olur |
+|---|---|
+| `AGENTS.md` | Ortak kısım yenilenir, "Projeye özel kurallar" bayt bayt kalır |
+| `docs/kurallar/` ve boş `docs/aktif-asama/` | `docs/arsiv/eski-duzen/` altına taşınır. Kendi eklediğin dosya (`proje-*.md`) yerinde kalır, içinde hiçbir şey olmayan klasörler silinir |
+| `docs/KARARLAR.md` | Her dizin satırı yeni tabloda bir satır olur; elenen yaklaşımlar ve kendi açtığın bölümler aynen geçer, yalnız eski karar başlıklarına ve taşınan dosyalara giden bağlantılar arşivdeki yeri gösterir. Eski dosya tam metinleriyle arşivde durur |
+| `docs/DURUM.md` | Yeniden yazılır, eskisi arşivde durur |
+| `docs/ACIK_KONULAR.md` | Dolu ise yerinde kalır; maddelerini ajan kararlara, "Tuzaklar" ve "Borçlar" bölümlerine dağıtır |
+| `docs/PROJE.md`, `docs/YOL_HARITASI.md` | Yerinde kalır; ajan yeni başlıklara geçirir. `PROJE.md` dosyasının bir kopyası arşive girer |
+| `docs/aktif-asama/arastirma/` | Belgelerin `docs/arastirma/` altına taşınır |
+| `docs/arsiv/`, `docs/arastirma/` | Dokunulmaz |
+
+- **Durduran durumlar:** açık aşama, commit edilmemiş değişiklik, `AGENTS.md` ortak kısmında kendi değişikliğin, dolu hedef ad, salt okunur dosya, klasör olması gereken yerde duran dosya, UTF-8 olmayan aşama dosyası. Kuru çalıştırma da aynı engellerde durur.
+- **Yarıda kalırsa:** hata olursa betik yaptığını kendisi geri alır. Bilgisayar kapanırsa sonraki çalıştırma bunu fark eder ve aşağıdaki komutu ister.
+- **Geri alma:** `guncelle.ps1 -TargetDirectory "C:\Projeler\ProjeAdi" -GeriAl -Uygula` projeyi geçişten önceki hâline döndürür (`-Uygula` olmadan yalnız söyler). Geçişten sonra değişen dosya varsa hiçbirine dokunmaz ve adını yazar; o durumda geçiş commit'i için `git revert` kullan. Salt okunur dosyada da baştan durur. Başka programın açık tuttuğu bir dosya yüzünden ortasında kalırsa kaç işlemi geri aldığını söyler; dosyayı kapatıp aynı komutu yeniden çalıştırınca kaldığı yerden bitirir.
+- **CI:** eski betikleri çağıran dosyalar raporda uyarı olarak çıkar. `sablon-kontrol.ps1` çalıştıran bir CI adımı geçişten sonra kırılır; yerine `kontrol.py` adımını koy.
+
+Yeni `kur.ps1` eski düzendeki projeye kurulum yapmaz. v0.1.0 geçişi desteklenmez.
 
 Sürümler arasında ne değiştiği `SURUM_NOTLARI.md` dosyasındadır.
 
@@ -298,7 +317,7 @@ Biten iş dosyası yerinde kalır, taşınmaz. Sonradan çıkan hata yeni bir i�
 | `genel/KURALLAR.md` | Hedef projeye `AGENTS.md` olarak kurulan kurallar |
 | `sablon/` | Hedef projeye kurulan belgeler, rehberler, kontrol betiği ve ayarı |
 | `kur.ps1`, `surum.json` | Kurucu ve kurulacak dosya listesi |
-| `guncelle.ps1` | Kurulu projeyi yeni şablon sürümüne getirir (kuru çalıştırma ve yedekli uygulama) |
+| `guncelle.ps1`, `gecis.ps1` | Kurulu projeyi yeni şablon sürümüne getirir (kuru çalıştırma ve yedekli uygulama); ikincisi eski düzenden geçişin planı ve geri alması |
 | `SURUM_NOTLARI.md` | Sürümler arasında ne değişti |
 | `MODEL_SECIMI.md` | Hangi işe hangi model |
 | `docs/DURUM.md`, `docs/OLAY_DEFTERI.md` | Şablonun güncel durumu; şablonun engelleyemediği kaçışlar |
@@ -307,4 +326,4 @@ Biten iş dosyası yerinde kalır, taşınmaz. Sonradan çıkan hata yeni bir i�
 | `tests/test_kontrol.py`, `tests/test_paket.py` | Kontrol betiğinin ve kurulan paketin testleri (Linux ve Windows) |
 | `gorseller/akis.svg` | Akış görseli |
 
-Sürüm 0.6.0, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.
+Sürüm 0.7.0, durum "geliştirme". Doğrulama sonuçları ve açık sınırlar `docs/DURUM.md` içindedir.

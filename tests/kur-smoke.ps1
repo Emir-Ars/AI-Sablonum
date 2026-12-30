@@ -109,7 +109,7 @@ function New-PackageCopy {
     New-Item -ItemType Directory -Force -Path $Destination | Out-Null
     foreach ($name in @('kur.ps1', 'surum.json')) { Copy-Item -LiteralPath (Join-Path $repoRoot $name) -Destination $Destination }
     foreach ($name in @('genel', 'sablon')) { Copy-Item -LiteralPath (Join-Path $repoRoot $name) -Destination $Destination -Recurse }
-    if (Test-Path -LiteralPath (Join-Path $repoRoot 'guncelle.ps1')) { Copy-Item -LiteralPath (Join-Path $repoRoot 'guncelle.ps1') -Destination $Destination }
+    foreach ($name in @('guncelle.ps1', 'gecis.ps1')) { if (Test-Path -LiteralPath (Join-Path $repoRoot $name)) { Copy-Item -LiteralPath (Join-Path $repoRoot $name) -Destination $Destination } }
 }
 
 function Write-TextNoBom {
@@ -215,7 +215,7 @@ try {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $repoRoot $repoNoBom))
             Assert-True (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191)) ('Depo dosyasında BOM var: ' + $repoNoBom)
         }
-        foreach ($psRel in @('kur.ps1', 'guncelle.ps1', 'tests\kur-smoke.ps1', 'tests\bilinen-hashler.ps1')) {
+        foreach ($psRel in @('kur.ps1', 'guncelle.ps1', 'gecis.ps1', 'tests\kur-smoke.ps1', 'tests\bilinen-hashler.ps1')) {
             $psBytes = [IO.File]::ReadAllBytes((Join-Path $repoRoot $psRel))
             Assert-True ($psBytes.Length -ge 3 -and $psBytes[0] -eq 239 -and $psBytes[1] -eq 187 -and $psBytes[2] -eq 191) ($psRel + ' BOM''lu değil.')
         }
@@ -248,6 +248,18 @@ try {
                 $difference = Compare-Snapshot $before (Get-Snapshot $installed)
                 Assert-True ($null -eq $difference) ($case + ': ' + $difference)
             }
+        }
+
+        # Windows PowerShell 5.1 BOM'suz betiği ANSI okur: Türkçe başlık ve durum eşleşmeleri hata vermeden tutmazdı.
+        $package = Join-Path $runRoot 's3b-paket-gecis'
+        New-PackageCopy $package
+        $path = Join-Path $package 'gecis.ps1'
+        Write-TextNoBom $path ([IO.File]::ReadAllText($path, $utf8NoBom).TrimStart([char]0xFEFF))
+        foreach ($extra in @('-Uygula', '-GeriAl')) {
+            $update = Invoke-ChildScript (Join-Path $package 'guncelle.ps1') @('-TargetDirectory', $installed, $extra)
+            Assert-True ($update.Code -eq 1 -and $update.Err -match 'BOM içermeli: gecis\.ps1') ('BOM''suz gecis.ps1 yüklendi (' + $extra + '): ' + $update.Code + ' / ' + $update.Err)
+            $difference = Compare-Snapshot $before (Get-Snapshot $installed)
+            Assert-True ($null -eq $difference) ('BOM''suz gecis.ps1: ' + $difference)
         }
     }
 
@@ -577,19 +589,24 @@ try {
 
     Invoke-Scenario 'U8 Güncelle: salt okunur dosya yazma ve yedekleme öncesi reddedilir' {
         $target = New-OldInstall 'u8'
-        $locked = Join-Path $target 'docs\rehber\planla.md'
-        $originalAttributes = [IO.File]::GetAttributes($locked)
-        try {
-            [IO.File]::SetAttributes($locked, ($originalAttributes -bor [IO.FileAttributes]::ReadOnly))
-            $before = Get-Snapshot $target
-            $result = Invoke-Guncelle $target -Apply
-            Assert-True ($result.Code -eq 1) ('Çıkış kodu 1 değil: ' + $result.Code)
-            Assert-True ($result.Err -match 'Salt okunur') 'Salt okunur uyarısı yok.'
-            $difference = Compare-Snapshot $before (Get-Snapshot $target)
-            Assert-True ($null -eq $difference) $difference
-            Assert-True (-not (Test-Path -LiteralPath (Join-Path $target '.ai-sablon\yedek'))) 'Hata öncesinde yedek klasörü oluşmuş.'
-        } finally {
-            [IO.File]::SetAttributes($locked, $originalAttributes)
+        foreach ($name in @('docs\rehber\planla.md', '.ai-sablon\kurulum.json')) {
+            $locked = Join-Path $target $name
+            $originalAttributes = [IO.File]::GetAttributes($locked)
+            try {
+                [IO.File]::SetAttributes($locked, ($originalAttributes -bor [IO.FileAttributes]::ReadOnly))
+                $before = Get-Snapshot $target
+                foreach ($apply in @($false, $true)) {
+                    $case = $name + ' / uygula: ' + $apply
+                    $result = Invoke-Guncelle $target -Apply:$apply
+                    Assert-True ($result.Code -eq 1) ($case + ': çıkış kodu 1 değil: ' + $result.Code)
+                    Assert-True ($result.Err -match 'Salt okunur') ($case + ': salt okunur uyarısı yok.')
+                    $difference = Compare-Snapshot $before (Get-Snapshot $target)
+                    Assert-True ($null -eq $difference) ($case + ': ' + $difference)
+                    Assert-True (-not (Test-Path -LiteralPath (Join-Path $target '.ai-sablon\yedek'))) ($case + ': hata öncesinde yedek klasörü oluşmuş.')
+                }
+            } finally {
+                [IO.File]::SetAttributes($locked, $originalAttributes)
+            }
         }
     }
 
@@ -608,6 +625,17 @@ try {
         Assert-True ($result.Err -match 'Üst yol dosya') 'Üst yol dosya uyarısı yok.'
         $difference = Compare-Snapshot $before (Get-Snapshot $target)
         Assert-True ($null -eq $difference) $difference
+
+        # Yedek klasörünün yerinde dosya varsa kuru çalıştırma da söyler.
+        Remove-Item -LiteralPath (Join-Path $target 'docs\yeni')
+        Write-TextNoBom (Join-Path $target '.ai-sablon\yedek') 'klasör değil'
+        $before = Get-Snapshot $target
+        foreach ($apply in @($false, $true)) {
+            $result = Invoke-Guncelle $target -Apply:$apply
+            Assert-True ($result.Code -eq 1 -and $result.Err -match 'Klasör yerine dosya var: \.ai-sablon/yedek') ('Yedek klasörü yerine dosya / uygula ' + $apply + ': ' + $result.Code + ' / ' + $result.Err)
+            $difference = Compare-Snapshot $before (Get-Snapshot $target)
+            Assert-True ($null -eq $difference) $difference
+        }
     }
 
     Invoke-Scenario 'U10 Güncelle: başlıksız AGENTS.md korunur ve elle birleştirme dosyası yazılır' {
@@ -626,18 +654,17 @@ try {
         Assert-True ([Convert]::ToBase64String([IO.File]::ReadAllBytes($manual)) -ceq [Convert]::ToBase64String($utf8NoBom.GetBytes($expected.Common))) 'Elle birleştirme dosyası paket ortak baytlarıyla aynı değil.'
     }
 
-    Invoke-Scenario 'U11 Güncelle: v0.6.0 öncesi düzen kuru çalıştırmada ve uygulamada reddedilir' {
+    Invoke-Scenario 'U11 Güncelle: geçişi desteklenmeyen v0.1.0 ve şemasız sürüm reddedilir' {
         $target = New-OldInstall 'u11'
         $path = Join-Path $target '.ai-sablon\kurulum.json'
-        foreach ($installedVersion in @('0.1.0', '0.2.0', '0.5.0', '0.5.99')) {
+        foreach ($installedVersion in @('0.1.0', '0.1.99', '0.5')) {
             $record = [IO.File]::ReadAllText($path, $utf8NoBom) | ConvertFrom-Json
             $record.templateVersion = $installedVersion
             Write-TextNoBom $path ((ConvertTo-Json -InputObject $record -Depth 8) + "`n")
             $before = Get-Snapshot $target
             foreach ($apply in @($false, $true)) {
                 $result = Invoke-Guncelle $target -Apply:$apply
-                Assert-True ($result.Code -eq 1) ('v' + $installedVersion + ': çıkış kodu 1 değil: ' + $result.Code)
-                Assert-True ($result.Err -match 'eski belge düzenini') ('v' + $installedVersion + ': eski düzen uyarısı yok: ' + $result.Err)
+                Assert-True ($result.Code -eq 1 -and $result.Err -match 'desteklenmiyor|sürüm geçersiz') ('v' + $installedVersion + ' reddedilmedi: ' + $result.Code + ' / ' + $result.Err)
                 $difference = Compare-Snapshot $before (Get-Snapshot $target)
                 Assert-True ($null -eq $difference) $difference
             }
@@ -969,34 +996,654 @@ try {
         Assert-True ($afterPlanB -ceq $expectedPlan) 'LF''ye dönen değiştirilmemiş planla.md güncellenmemiş veya LF korunmamış.'
     }
 
-    Invoke-Scenario 'E1 Eski düzen: gerçek v0.5.0 projesine ne güncelleyici ne kurucu dokunur' {
-        # v0.5.0'ın son commit'indeki paket Git geçmişinden çıkarılır; taklit değil, gerçek eski kurulumdur.
-        $oldCommit = '1fbceb1f075011518cc3541c9cef77fe5b6428f4'
+    # --- Eski düzenden geçiş (gecis.ps1) ---
+    # Eski projeler taklit değildir: her sürümün gerçek paketi Git geçmişinden çıkarılır ve kendi kurucusuyla kurulur.
+    $oldCommits = [ordered]@{
+        '0.2.1' = '88ea86089dd2043ca0e3e9b6f6150a6b4e7b7590'
+        '0.3.2' = '2f51cd5dc05ba9b889b689a2917dd93639074d3e'
+        '0.3.8' = '3321b20c7d2a3683c5b07747e9ab6a5470d970a9'
+        '0.4.3' = 'c2590ec5f81f79c7dd983cef9f1e321903fe944c'
+        '0.5.0' = '1fbceb1f075011518cc3541c9cef77fe5b6428f4'
+    }
+    $migratePath = Join-Path $repoRoot 'guncelle.ps1'
+    $oldPackages = @{}
+
+    function Get-OldPackage {
+        param([string]$Version)
+        if ($oldPackages.ContainsKey($Version)) { return $oldPackages[$Version] }
+        $commit = $oldCommits[$Version]
         $previous = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
-        $null = & git -C $repoRoot cat-file -e ($oldCommit + '^{commit}') 2>&1
+        $null = & git -C $repoRoot cat-file -e ($commit + '^{commit}') 2>&1
         $hasCommit = ($LASTEXITCODE -eq 0)
         $ErrorActionPreference = $previous
-        if (-not $hasCommit) { Skip-OnlyLocally 'Git geçmişinde v0.5.0 commit''i yok.' }
-        $archive = Join-Path $runRoot 'e1-v050.zip'
-        $null = Invoke-TestGit $repoRoot @('archive', '--format=zip', '-o', $archive, $oldCommit, 'kur.ps1', 'guncelle.ps1', 'surum.json', 'genel', 'sablon')
-        $package = Join-Path $runRoot 'e1-v050-paket'
-        Expand-Archive -LiteralPath $archive -DestinationPath $package
-        $target = Join-Path $runRoot 'e1-hedef'
-        $install = Invoke-Kur $target (Join-Path $package 'kur.ps1')
-        Assert-True ($install.Code -eq 0) ('v0.5.0 kurulumu başarısız: ' + $install.Err)
-        $plan = Join-Path $target 'docs\aktif-asama\PLAN.md'
-        Write-TextNoBom $plan ([IO.File]::ReadAllText($plan, $utf8NoBom).Replace('|---|---|---|---|---|---|---|', "|---|---|---|---|---|---|---|`n| 2.1 | Yarım iş | Ölçüt | Test | Hafif | K-004 | Uygulanıyor |"))
-        $before = Get-Snapshot $target
-        foreach ($apply in @($false, $true)) {
-            $result = Invoke-Guncelle $target -Apply:$apply -Script (Join-Path $repoRoot 'guncelle.ps1')
-            Assert-True ($result.Code -eq 1) ('Çıkış kodu 1 değil: ' + $result.Code + ' / ' + $result.Out)
-            Assert-True ($result.Err -match 'v0\.5\.0' -and $result.Err -match 'eski belge düzenini' -and $result.Err -match 'hiçbir dosya değiştirilmedi') ('Ret iletisi eksik: ' + $result.Err)
+        if (-not $hasCommit) { Skip-OnlyLocally ('Git geçmişinde v' + $Version + ' commit''i yok.') }
+        $archive = Join-Path $runRoot ('eski-' + $commit + '.zip')
+        $null = Invoke-TestGit $repoRoot @('archive', '--format=zip', '-o', $archive, $commit)
+        $package = Join-Path $runRoot ('eski-paket-' + $Version)
+        # Expand-Archive ilerleme çubuğu çizer; çıktısı yönlendirilmiş konsolda bu, Win32 0x5 hatasıyla testi düşürüyordu.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($archive, $package)
+        $oldPackages[$Version] = $package
+        return $package
+    }
+
+    function Save-Project {
+        param([string]$Target)
+        if (-not (Test-Path -LiteralPath (Join-Path $Target '.git'))) { $null = Invoke-TestGit $Target @('init', '-q', '-b', 'main') }
+        $null = Invoke-TestGit $Target @('add', '-A')
+        $null = Invoke-TestGit $Target @('commit', '-q', '--allow-empty', '-m', 'kayit')
+    }
+
+    function New-OldProject {
+        param([string]$Name, [string]$Version)
+        $target = Join-Path $runRoot $Name
+        $install = Invoke-Kur $target (Join-Path (Get-OldPackage $Version) 'kur.ps1')
+        Assert-True ($install.Code -eq 0) ('v' + $Version + ' kurulumu başarısız: ' + $install.Err)
+        Save-Project $target
+        return $target
+    }
+
+    function Edit-ProjectFile {
+        param([string]$Target, [string]$RelativePath, [scriptblock]$Change)
+        $path = Join-Path $Target $RelativePath
+        $old = ''
+        if (Test-Path -LiteralPath $path) { $old = [IO.File]::ReadAllText($path, $utf8NoBom) }
+        New-Item -ItemType Directory -Force -Path ([IO.Path]::GetDirectoryName($path)) | Out-Null
+        Write-TextNoBom $path ([string](& $Change $old))
+    }
+
+    function New-FilledOldProject {
+        # Kapanmış aşamaları, kararları, borçları ve kendi kuralları olan dolu proje. Son aşama kapanmış, yenisi başlamamış.
+        param([string]$Name, [string]$Version, [switch]$Crlf)
+        $target = New-OldProject $Name $Version
+        $hasTopic = ($Version -eq '0.5.0')
+        $hasPlace = ([version]$Version -ge [version]'0.3.5')
+        $rows = @()
+        $texts = @()
+        for ($n = 1; $n -le 120; $n++) {
+            $id = 'K-{0:000}' -f $n
+            $title = 'Karar başlığı ' + $n
+            if ($n -eq 7) { $title = 'Ayraç `a|b` ve \| işareti' }
+            $place = 'bu dosya'
+            if ($n -le 40) { $place = '[arşiv](arsiv/01-temel/KARARLAR.md)' } elseif ($n -eq 41) { $place = 'aşama' } elseif ($n -eq 42) { $place = '[aşama](aktif-asama/KARARLAR.md)' }
+            if ($n -eq 50) { $place = '[bu dosya](#k-050--2026-11-01--karar-başlığı-50)' }
+            $state = 'Geçerli'
+            if ($n -eq 5) { $state = 'Yerine geçildi: K-090' }
+            if ($n -eq 6) { $state = 'Yerine geçildi: [K-091](#k-091--2026-11-01--karar-başlığı-91)' }
+            $row = '| ' + $id + ' | ' + $title + ' | Proje geneli | ' + $state + ' |'
+            if ($hasPlace) { $row += ' ' + $place + ' |' }
+            if ($hasTopic) { $row += ' konu' + ($n % 5) + ' |' }
+            $rows += $row
+            if ($n -gt 42) { $texts += "## $id — 2026-11-01 — $title`n- Karar: metin $n`n- Gerekçe: belirtilmedi`n" }
         }
-        $second = Invoke-Kur $target
-        Assert-True ($second.Code -eq 1 -and $second.Err -match 'hiçbir dosya yazılmadı') ('Yeni kurucu eski projeyi reddetmedi: ' + $second.Out + $second.Err)
-        $difference = Compare-Snapshot $before (Get-Snapshot $target)
-        Assert-True ($null -eq $difference) $difference
+        $texts += "## K-121 — 2026-12-01 — Dizine yazılmamış karar`n- Karar: metin 121`n"
+        Edit-ProjectFile $target 'docs\KARARLAR.md' {
+            param($old)
+            $old = [regex]::Replace($old, '(?m)^(\| No \| Başlık \|.*\n\|[-|]+\|)$', { param($m) $m.Value + "`n" + ($rows -join "`n") }, 'None')
+            if ($old.Contains('| Konu | Elenen')) { $old = [regex]::Replace($old, '(?m)^(\| Konu \| Elenen.*\n\|[-|]+\|)$', { param($m) $m.Value + "`n| ağ | Uzun bekleme | Zaman aşımı | K-050 |" }) }
+            $old + "`n## Sözlük`n`nKullanıcının kendi açtığı bölüm.`n`n" + ($texts -join "`n")
+        }
+        $archivedTexts = @(1..41 | ForEach-Object { "## K-{0:000} — 2026-10-01 — Eski karar {0}`n- Karar: eski metin {0}`n" -f $_ }) -join "`n"
+        Edit-ProjectFile $target 'docs\arsiv\01-temel\KARARLAR.md' { "# Aşama kararları`n`n" + $archivedTexts }
+        Edit-ProjectFile $target 'docs\arsiv\01-temel\PLAN.md' { "# Aşama planı`n`n| No | Durum |`n|---|---|`n| 1.1 | Doğrulandı |`n" }
+        Edit-ProjectFile $target 'docs\ACIK_KONULAR.md' {
+            param($old)
+            $old.Replace("| Karar | En geç |`n|---|---|", "| Karar | En geç |`n|---|---|`n| Barındırma nerede | 3 |`n| Yedek sıklığı | 4 |").Replace('- Henüz yok.', "- [2.1 planlama] Yavaş sorgu — src/app.py — kapsam dışı`n- [2.2] Eksik test — tests/ — kapsam dışı")
+        }
+        Edit-ProjectFile $target 'docs\PROJE.md' { "# Proje bilgisi`n`n## Test komutları`n`npython -m unittest`n`n## Klasör yapısı`n`n" + ((1..160 | ForEach-Object { "- modül $_ görevi" }) -join "`n") + "`n" }
+        Edit-ProjectFile $target 'docs\YOL_HARITASI.md' { param($old) $old.TrimEnd() + "`n`n| 1 | Temel | Amaç | Tamamlandı | [özet](arsiv/01-temel/PLAN.md) |`n| 2 | Sonraki | Amaç | Bekliyor | |`n" }
+        Edit-ProjectFile $target 'docs\DURUM.md' { "# Durum`n`n- Aktif aşama: Yok`n- Yarım kalan: rapor ekranı`n" }
+        Edit-ProjectFile $target 'docs\kurallar\proje-tarih.md' { "# Tarih kuralı`n`nBütün tarihler UTC.`n" }
+        Edit-ProjectFile $target 'docs\kurallar\INCELEME.md' { param($old) $old + "`n- Bizim ek kural: her inceleme iki kişiyle.`n" }
+        Edit-ProjectFile $target 'docs\aktif-asama\GUNLUK.md' { param($old) $old + "`n## 2026-12-20 10:00 — Aşama 1 kapanış sonucu`n- Bağlantı taraması: 0`n" }
+        Edit-ProjectFile $target 'docs\aktif-asama\arastirma\alt klasör\Şema notu.txt' { "sonraki aşama için ham not`n" }
+        Edit-ProjectFile $target 'AGENTS.md' { param($old) $old.Replace('- Henüz yok.', "- Bütün tarihler UTC; ayrıntı ``docs/kurallar/proje-tarih.md``.`n- Her adımda GUNLUK.md yaz ve sablon-kontrol.ps1 çalıştır.") }
+        Edit-ProjectFile $target '.github\workflows\ci.yml' { "name: ci`njobs:`n  t:`n    steps:`n      - run: ./docs/kurallar/betikler/sablon-kontrol.ps1`n" }
+        Edit-ProjectFile $target 'src\app.py' { "def topla(a, b):`n    return a + b`n" }
+        Edit-ProjectFile $target 'tests\test_app.py' { "import unittest`n`n`nclass AppTest(unittest.TestCase):`n    def test_toplama(self):`n        self.assertEqual(4, 2 + 2)`n" }
+        Edit-ProjectFile $target '.gitignore' { "__pycache__/`n.ai-sablon/yedek/`n" }
+        if ($Crlf) {
+            foreach ($file in Get-ChildItem -LiteralPath $target -Recurse -File -Filter '*.md') {
+                Write-TextNoBom $file.FullName ([IO.File]::ReadAllText($file.FullName, $utf8NoBom).Replace("`r`n", "`n").Replace("`n", "`r`n"))
+            }
+        }
+        Save-Project $target
+        return $target
+    }
+
+    function Get-ContentMap {
+        # Yalnız içerik: yol -> hash. Git klasörü ve yedekler sayılmaz.
+        param([string]$Directory)
+        $map = @{}
+        $prefix = $Directory.TrimEnd('\') + '\'
+        foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File -Force) {
+            $relative = $file.FullName.Substring($prefix.Length).Replace('\', '/')
+            if ($relative.StartsWith('.git/') -or $relative.StartsWith('.ai-sablon/yedek/')) { continue }
+            $map[$relative] = Get-FileSha $file.FullName
+        }
+        return $map
+    }
+
+    function Assert-NothingLost {
+        # Eski projedeki her dosyanın içeriği yeni projede bir yerde aynen durmalı.
+        param([hashtable]$Before, [hashtable]$After, [string[]]$Rewritten)
+        $present = @{}
+        foreach ($hash in $After.Values) { $present[$hash] = $true }
+        $lost = @($Before.Keys | Where-Object { -not $present.ContainsKey($Before[$_]) -and $_ -notin $Rewritten })
+        Assert-True ($lost.Count -eq 0) ('İçeriği hiçbir yerde kalmayan dosyalar: ' + ($lost -join ', '))
+    }
+
+    function Assert-Untouched {
+        param([string]$Target, [hashtable]$Before, [string]$Case)
+        $difference = Compare-Snapshot $Before (Get-ContentMap $Target)
+        Assert-True ($null -eq $difference) ($Case + ': ' + $difference)
+    }
+
+    function Assert-LinkedFilesExist {
+        # Yeni karar dosyasındaki her göreli bağlantı var olan dosyaya gider. Satır içi koddaki örnekler bağlantı değildir.
+        param([string]$Target, [string]$Text)
+        foreach ($link in [regex]::Matches([regex]::Replace($Text, '`[^`]*`', ''), '\]\(([^)]+)\)')) {
+            $address = [Uri]::UnescapeDataString(($link.Groups[1].Value -replace '#.*$', ''))
+            if ($address -match '^https?:') { continue }
+            Assert-True ($address -and (Test-Path -LiteralPath (Join-Path $Target ('docs\' + $address.Replace('/', '\'))) -PathType Leaf)) ('Kırık bağlantı: ' + $link.Groups[1].Value)
+        }
+    }
+
+    function Invoke-Undo {
+        param([string]$Target, [switch]$Apply, [string]$Script = $migratePath)
+        $arguments = @('-TargetDirectory', $Target, '-GeriAl')
+        if ($Apply) { $arguments += '-Uygula' }
+        return Invoke-ChildScript $Script $arguments
+    }
+
+    Invoke-Scenario 'G1 Geçiş: doldurulmamış eski kurulumlar (v0.2.1 - v0.5.0) yeni kurulumla aynı etkin düzene gelir' {
+        $fresh = Join-Path $runRoot 'g1-yeni'
+        $install = Invoke-Kur $fresh
+        Assert-True ($install.Code -eq 0) ('Yeni kurulum başarısız: ' + $install.Err)
+        $expected = Get-ContentMap $fresh
+        foreach ($oldVersion in $oldCommits.Keys) {
+            $target = New-OldProject ('g1-' + $oldVersion) $oldVersion
+            $before = Get-ContentMap $target
+            $result = Invoke-Guncelle $target -Script $migratePath
+            Assert-True ($result.Code -eq 0 -and $result.Out -match 'Eski düzenden geçiş: v') ('v' + $oldVersion + ' kuru çalıştırma: ' + $result.Code + ' / ' + $result.Out + $result.Err)
+            Assert-Untouched $target $before ('v' + $oldVersion + ' kuru çalıştırma')
+            $result = Invoke-Guncelle $target -Apply -Script $migratePath
+            Assert-True ($result.Code -eq 0) ('v' + $oldVersion + ' uygulama: ' + $result.Out + $result.Err)
+            $after = Get-ContentMap $target
+            foreach ($path in $expected.Keys) {
+                if ($path -in @('AGENTS.md', 'docs/DURUM.md', '.ai-sablon/kurulum.json')) { continue }
+                Assert-True ($after[$path] -eq $expected[$path]) ('v' + $oldVersion + ': yeni kurulumdan farklı: ' + $path)
+            }
+            Assert-True ((Read-AgentsParts (Join-Path $target 'AGENTS.md')).Common -eq (Read-AgentsParts (Join-Path $fresh 'AGENTS.md')).Common) ('v' + $oldVersion + ': ortak kurallar yenilenmemiş.')
+            foreach ($path in @('docs/kurallar', 'docs/aktif-asama', 'docs/KARARLAR.md', 'docs/ACIK_KONULAR.md', 'docs/YOL_HARITASI.md')) {
+                Assert-True (-not (Test-Path -LiteralPath (Join-Path $target $path))) ('v' + $oldVersion + ': eski düzenden kalmış: ' + $path)
+            }
+            Assert-NothingLost $before $after @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'docs/DURUM.md', 'docs/PROJE.md', '.ai-sablon/kurulum.json')
+            $record = [IO.File]::ReadAllText((Join-Path $target '.ai-sablon\kurulum.json'), $utf8NoBom) | ConvertFrom-Json
+            Assert-True ($record.templateVersion -eq $versionInfo.version) ('Kayıttaki sürüm: ' + $record.templateVersion)
+            Assert-True (@($record.installedFiles | Where-Object { $_.path -match 'kurallar|aktif-asama' }).Count -eq 0) 'Kayıtta eski dosyalar kalmış.'
+            Save-Project $target
+            $again = Invoke-Guncelle $target -Apply -Script $migratePath
+            Assert-True ($again.Code -eq 0 -and $again.Out -match 'Güncellenecek bir şey yok') ('v' + $oldVersion + ' ikinci çalıştırma: ' + $again.Out + $again.Err)
+            Assert-Untouched $target $after ('v' + $oldVersion + ' ikinci çalıştırma')
+        }
+    }
+
+    foreach ($case in @(@('0.3.2', $false), @('0.4.3', $false), @('0.5.0', $true))) {
+        $oldVersion = $case[0]
+        $crlf = $case[1]
+        Invoke-Scenario ('G2 Geçiş: dolu v' + $oldVersion + ' projesinde yazılan hiçbir şey kaybolmaz') {
+            $target = New-FilledOldProject ('g2-' + $oldVersion) $oldVersion -Crlf:$crlf
+            $before = Get-ContentMap $target
+            $agentsBefore = Read-AgentsParts (Join-Path $target 'AGENTS.md')
+            $dry = Invoke-Guncelle $target -Script $migratePath
+            Assert-True ($dry.Code -eq 0) ('Kuru çalıştırma: ' + $dry.Out + $dry.Err)
+            Assert-Untouched $target $before 'Kuru çalıştırma'
+            $result = Invoke-Guncelle $target -Apply -Script $migratePath
+            Assert-True ($result.Code -eq 0) ('Uygulama: ' + $result.Out + $result.Err)
+            $after = Get-ContentMap $target
+            # Bu dördü değiştirilmemiş şablon metnidir; AGENTS.md özel bölümü aşağıda ayrıca denetlenir.
+            Assert-NothingLost $before $after @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.ai-sablon/kurulum.json')
+
+            # Kendi dosyaları ve özel kuralları
+            Assert-True ((Read-AgentsParts (Join-Path $target 'AGENTS.md')).TailBase64 -eq $agentsBefore.TailBase64) 'Projeye özel kurallar değişmiş.'
+            foreach ($path in @('docs/kurallar/proje-tarih.md', 'docs/PROJE.md', 'docs/ACIK_KONULAR.md', 'docs/YOL_HARITASI.md', 'docs/arsiv/01-temel/KARARLAR.md', '.github/workflows/ci.yml')) {
+                Assert-True ($after[$path] -eq $before[$path]) ('Yerinde kalması gereken dosya değişmiş: ' + $path)
+            }
+            Assert-True (Test-Path -LiteralPath (Join-Path $target 'docs\arastirma\alt klasör\Şema notu.txt')) 'Araştırma belgesi taşınmamış.'
+            Assert-True (Test-Path -LiteralPath (Join-Path $target 'docs\arsiv\eski-duzen\kurallar\INCELEME.md')) 'Değiştirilmiş rehber arşivde değil.'
+
+            # Karar dizini: her satır, sırasıyla ve bir kez; bağlantıların hepsi var olan dosyaya gider.
+            $text = [IO.File]::ReadAllText((Join-Path $target 'docs\KARARLAR.md'), $utf8NoBom)
+            Assert-True ($text.Contains("`r`n") -eq $crlf) 'Karar dosyasının satır sonu biçimi değişmiş.'
+            $lines = $text.Replace("`r`n", "`n").Split("`n")
+            $numbers = @($lines | ForEach-Object { if ($_ -match '^\| (K-\d+) \|') { $Matches[1] } })
+            Assert-True (($numbers -join ',') -eq ((1..120 | ForEach-Object { 'K-{0:000}' -f $_ }) -join ',')) ('Karar satırları eksik veya sırasız: ' + $numbers.Count)
+            Assert-True ($text.Contains('| Ayraç `a|b` ve \| işareti |')) 'Dikey çizgi taşıyan başlık bozulmuş.'
+            Assert-True (@($lines -match '^\| K-005 \|.*\| Yerine geçildi: K-090 \|$').Count -eq 1) 'Karar durumu taşınmamış.'
+            Assert-True (@($lines -match '^\| K-041 \|.*\(arsiv/01-temel/KARARLAR\.md\)').Count -eq 1) 'Arşivdeki metnin yeri bulunmamış.'
+            Assert-True (@($lines -match '^\| K-042 \|.*tam metni bulunamadı').Count -eq 1) 'Metni olmayan karar işaretlenmemiş.'
+            Assert-True (@([regex]::Matches($text, '\]\(#')).Count -eq 0 -and $text.Contains('[K-091](arsiv/eski-duzen/KARARLAR.md#k-091')) 'Dosya içi bağlantı arşive çevrilmemiş.'
+            Assert-True ($text.Contains('Kullanıcının kendi açtığı bölüm.')) 'Kullanıcının bölümü yeni dosyada yok.'
+            if ($oldVersion -ne '0.3.2') { Assert-True ($text.Contains('| ağ | Uzun bekleme | Zaman aşımı | K-050 |')) 'Elenen yaklaşım yeni dosyada yok.' }
+            if ($oldVersion -eq '0.5.0') { Assert-True (@($lines -match '^\| K-003 \| konu3 \|').Count -eq 1) 'Konu sütunu taşınmamış.' }
+            Assert-LinkedFilesExist $target $text
+
+            # Geçiş işi, anlam isteyen her şeyi adıyla sayar.
+            $job = [IO.File]::ReadAllText((Join-Path $target 'docs\isler\0-yeni-duzene-gecis.md'), $utf8NoBom)
+            foreach ($expectedText in @('K-122', 'K-121', 'K-042', 'içindeki 6 maddenin', '168 satır', 'INCELEME.md', '.github/workflows/ci.yml', 'sablon-kontrol, GUNLUK.md', 'eski-duzen/DURUM.md')) {
+                Assert-True ($job.Contains($expectedText)) ('Geçiş işinde yok: ' + $expectedText + ' / ' + $job)
+            }
+            Assert-True (-not $job.Contains('boş biçimden farklı')) 'Yalnız kapanış sonucu taşıyan günlük, dağıtılacak iş sayılmış.'
+            $status = [IO.File]::ReadAllText((Join-Path $target 'docs\DURUM.md'), $utf8NoBom)
+            Assert-True ($status.Contains('docs/isler/0-yeni-duzene-gecis.md') -and $status.Split("`n").Count -le 21) 'Durum notu geçiş işini göstermiyor.'
+            Assert-True ($result.Out -match 'aktif-asama/GUNLUK\.md -> .* - boş biçimden farklı') ('Dolu günlük değiştirilmemiş dosya gibi sayılmış: ' + $result.Out)
+            Assert-True ($result.Out -match 'UYARI: Eski yolları kullanan 1 dosya.*ci\.yml') ('CI uyarısı yok: ' + $result.Out)
+        }
+    }
+
+    Invoke-Scenario 'G3 Geçiş: açık aşamada hiçbir dosyaya dokunmadan durur ve nedenini söyler' {
+        $cases = [ordered]@{
+            'biten ve süren adım' = @('docs\aktif-asama\PLAN.md', { param($old) $old.Replace('|---|---|---|---|---|---|---|', "|---|---|---|---|---|---|---|`n| 2.1 | İş | Ölçüt | Test | Yok | K-001 | Doğrulandı |`n| 2.2 | İş | Ölçüt | Test | Yok | K-001 | Uygulanıyor |") }, '2 satır var, 1 tanesi')
+            'hepsi bitmiş ama kapatılmamış' = @('docs\aktif-asama\PLAN.md', { param($old) $old.Replace('|---|---|---|---|---|---|---|', "|---|---|---|---|---|---|---|`n| 2.1 | İş | Ölçüt | Test | Yok | K-001 | ``Doğrulandı`` |") }, '1 satır var, 1 tanesi')
+            'adım tasarımı' = @('docs\aktif-asama\TASARIM.md', { param($old) $old + "`n### 2.1 — kısa ad`n- Test senaryoları: yok`n" }, 'içinde adım var: ### 2\.1')
+            'ayracı bozulmuş tablo' = @('docs\aktif-asama\PLAN.md', { param($old) $old.Replace('|---|---|---|---|---|---|---|', '| 2.1 | İş | Ölçüt | Test | Yok | K-001 | Uygulanıyor |') }, 'içinde adım var: \| 2\.1')
+            'kapanmamış kod bloğu' = @('docs\aktif-asama\PLAN.md', { param($old) $old.Replace('## Alt adımlar', "``````text`n## Alt adımlar") }, 'kapanmamış kod bloğu')
+            'aşama kararı' = @('docs\aktif-asama\KARARLAR.md', { param($old) $old + "`n## K-007 — 2026-12-01 — Karar`n- Karar: metin`n" }, 'içinde karar var: ## K-007')
+            'ayrılmış tasarım dosyası' = @('docs\aktif-asama\TASARIM-2.1.md', { "# 2.1 tasarımı`n" }, 'kapanışta taşınmamış')
+        }
+        foreach ($name in $cases.Keys) {
+            $target = New-OldProject ('g3-' + [Array]::IndexOf(@($cases.Keys), $name)) '0.4.3'
+            Edit-ProjectFile $target $cases[$name][0] $cases[$name][1]
+            Save-Project $target
+            $before = Get-ContentMap $target
+            foreach ($apply in @($false, $true)) {
+                $result = Invoke-Guncelle $target -Apply:$apply -Script $migratePath
+                Assert-True ($result.Code -eq 1 -and $result.Err -match 'Geçiş şimdi yapılamaz' -and $result.Err -match $cases[$name][2]) ($name + ': ' + $result.Code + ' / ' + $result.Err)
+                Assert-Untouched $target $before $name
+            }
+        }
+    }
+
+    Invoke-Scenario 'G4 Geçiş: ezilecek veya karışacak bir şey varsa yazmadan durur' {
+        $cases = [ordered]@{
+            'commit edilmemiş değişiklik' = @('src\app.py', $true, 'Commit edilmemiş 1 değişiklik')
+            'değiştirilmiş ortak kural' = @('AGENTS.md', $false, 'genel/KURALLAR\.md')
+            'UTF-8 olmayan AGENTS.md' = @('AGENTS.md', $false, 'genel/KURALLAR\.md', [byte[]]@(35, 173, 10))
+            'kendi kontrol.json dosyası' = @('kontrol.json', $false, 'aynı adlı bir dosyan var: kontrol\.json')
+            'dolu arşiv yeri' = @('docs\arsiv\eski-duzen\kurallar\GIT.md', $false, 'Taşınacak yer dolu')
+            'aynı adlı araştırma' = @('docs\arastirma\alt klasör\Şema notu.txt', $false, 'Taşınacak yer dolu.*Şema notu')
+            'aynı adlı iş dosyası' = @('docs\isler\0-yeni-duzene-gecis.md', $false, 'Bu ad dolu')
+        }
+        foreach ($name in $cases.Keys) {
+            $target = New-FilledOldProject ('g4-' + [Array]::IndexOf(@($cases.Keys), $name)) '0.4.3'
+            if ($cases[$name].Count -gt 3) { [IO.File]::WriteAllBytes((Join-Path $target $cases[$name][0]), $cases[$name][3]) }
+            else { Edit-ProjectFile $target $cases[$name][0] { param($old) "ek satır`n" + $old } }
+            if (-not $cases[$name][1]) { Save-Project $target }
+            $before = Get-ContentMap $target
+            # Kuru çalıştırma temiz deyip -Uygula durursa rapora güvenilemez: ikisi aynı engeli söyler.
+            foreach ($apply in @($false, $true)) {
+                $result = Invoke-Guncelle $target -Apply:$apply -Script $migratePath
+                Assert-True ($result.Code -eq 1 -and $result.Err -match $cases[$name][2]) ($name + ' / uygula ' + $apply + ': ' + $result.Code + ' / ' + $result.Err)
+                Assert-Untouched $target $before $name
+            }
+        }
+
+        # Yazmayı yarıda bırakacak yollar: kuru çalıştırma da görür ve hepsini bir seferde, birer kez sayar.
+        $target = New-FilledOldProject 'g4-yol' '0.4.3'
+        Remove-Item -LiteralPath (Join-Path $target 'docs\arastirma') -Recurse -Force
+        foreach ($name in @('docs\isler', 'docs\arastirma', 'docs\arsiv\eski-duzen', '.ai-sablon\yedek')) { Edit-ProjectFile $target $name { 'klasör değil' } }
+        Save-Project $target
+        $recordPath = Join-Path $target '.ai-sablon\kurulum.json'
+        $attributes = [IO.File]::GetAttributes($recordPath)
+        [IO.File]::SetAttributes($recordPath, ($attributes -bor [IO.FileAttributes]::ReadOnly))
+        try {
+            $before = Get-ContentMap $target
+            foreach ($apply in @($false, $true)) {
+                $result = Invoke-Guncelle $target -Apply:$apply -Script $migratePath
+                Assert-True ($result.Code -eq 1) ('Yazılamayacak yollar / uygula ' + $apply + ': ' + $result.Code)
+                foreach ($block in @('Klasör yerine dosya var: docs/isler', 'Klasör yerine dosya var: docs/arastirma', 'Klasör yerine dosya var: docs/arsiv/eski-duzen', 'Klasör yerine dosya var: .ai-sablon/yedek', 'Salt okunur dosya: .ai-sablon/kurulum.json')) {
+                    Assert-True ([regex]::Matches($result.Err, ('(?m)' + [regex]::Escape($block) + '\r?$')).Count -eq 1) ($block + ' / uygula ' + $apply + ': ' + $result.Err)
+                }
+                Assert-Untouched $target $before 'Yazılamayacak yollar'
+            }
+        } finally { [IO.File]::SetAttributes($recordPath, $attributes) }
+    }
+
+    function New-BrokenPackage {
+        # gecis.ps1 kopyasına kesinti ekler: 'hata' istisna fırlatır, 'kapanma' süreci o anda bitirir.
+        param([string]$Name, [string]$Before, [string]$Kind, [int]$Step)
+        $package = Join-Path $runRoot $Name
+        New-PackageCopy $package
+        $path = Join-Path $package 'gecis.ps1'
+        $source = [IO.File]::ReadAllText($path, $utf8NoBom)
+        Assert-True ([regex]::Matches($source, [regex]::Escape($Before)).Count -eq 1) ('Kesinti noktası bulunamadı; gecis.ps1 değiştiyse bu test de değişmeli: ' + $Before)
+        $stop = 'throw ''deneme hatası'''
+        if ($Kind -eq 'kapanma') { $stop = '[Environment]::Exit(9)' }
+        $source = '$script:testStep = 0' + "`r`n" + $source.Replace($Before, 'if ($script:testStep++ -eq ' + $Step + ') { ' + $stop + ' }; ' + $Before)
+        [IO.File]::WriteAllText($path, $source, (New-Object Text.UTF8Encoding($true)))
+        return (Join-Path $package 'guncelle.ps1')
+    }
+
+    Invoke-Scenario 'G5 Geçiş: nerede kesilirse kesilsin proje eski hâline döner' {
+        $target = New-FilledOldProject 'g5' '0.4.3'
+        $emptyDirectory = Join-Path $target 'docs\aktif-asama\arastirma\boş'
+        New-Item -ItemType Directory -Path $emptyDirectory | Out-Null
+        $before = Get-ContentMap $target
+        $points = @(
+            @{ Name = 'islem'; Before = 'if ($operation.Kind -eq ''yaz'') { Write-FileInOneStep'; Steps = @(0, 1, 11, 12, 13, 30, 31, 35, 36) }
+            @{ Name = 'yan-dosya'; Before = 'if ($Replace) { [IO.File]::Replace('; Steps = @(1, 5, 13, 18) }
+        )
+        foreach ($point in $points) {
+            foreach ($kind in @('hata', 'kapanma')) {
+                foreach ($step in $point.Steps) {
+                    $case = $point.Name + ' ' + $kind + ' ' + $step
+                    $result = Invoke-Guncelle $target -Apply -Script (New-BrokenPackage ('g5-' + $case.Replace(' ', '-')) $point.Before $kind $step)
+                    if ($kind -eq 'hata') {
+                        Assert-True ($result.Code -eq 1 -and $result.Err -match 'eski hâline döndürüldü: deneme hatası') ($case + ': ' + $result.Code + ' / ' + $result.Err)
+                        Assert-True ($result.Err -notmatch 'Ön kontrol') ($case + ': geri döndürülen geçişin arkasına başka sonuç yazılmış: ' + $result.Err)
+                    } else {
+                        Assert-True ($result.Code -eq 9) ($case + ': süreç kesilmedi: ' + $result.Code + ' / ' + $result.Err)
+                        $blocked = Invoke-Guncelle $target -Apply -Script $migratePath
+                        Assert-True ($blocked.Code -eq 1 -and $blocked.Err -match 'Yarım kalmış bir geçiş var') ($case + ': yarım geçiş fark edilmedi: ' + $blocked.Err)
+                        $undo = Invoke-Undo $target -Apply
+                        Assert-True ($undo.Code -eq 0) ($case + ': geri alma: ' + $undo.Err)
+                    }
+                    Assert-Untouched $target $before $case
+                    Assert-True (-not (Test-Path -LiteralPath (Join-Path $target 'docs\isler'))) ($case + ': boş klasör kalmış.')
+                    Assert-True (Test-Path -LiteralPath $emptyDirectory -PathType Container) ($case + ': kullanıcının boş klasörü geri gelmemiş.')
+                }
+            }
+        }
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        # İşlem sayısı değişirse yukarıdaki adımlar sona kadar uzanmıyor demektir.
+        Assert-True ($result.Code -eq 0 -and $result.Out -match 'Geçiş tamamlandı: 37 işlem') ('Kesintilerden sonra geçiş: ' + $result.Out + $result.Err)
+        Assert-NothingLost $before (Get-ContentMap $target) @('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.ai-sablon/kurulum.json')
+
+        # Geri alma da kesilebilir; aynı komut kaldığı yerden bitirir.
+        foreach ($step in @(1, 6, 24, 36)) {
+            $broken = New-BrokenPackage ('g5-geri-' + $step) 'if ($operation.Kind -eq ''yaz'') { [IO.File]::Delete($path)' 'kapanma' $step
+            $cut = Invoke-Undo $target -Apply -Script $broken
+            Assert-True ($cut.Code -eq 9) ('Geri alma kesilmedi: ' + $step + ' / ' + $cut.Err)
+            $blocked = Invoke-Guncelle $target -Script $migratePath
+            Assert-True ($blocked.Code -eq 1 -and $blocked.Err -match 'Yarım kalmış bir geçiş var') ('Yarım geri alma fark edilmedi: ' + $step + ' / ' + $blocked.Err)
+            $undo = Invoke-Undo $target -Apply
+            Assert-True ($undo.Code -eq 0) ('Yarım geri alma bitmedi: ' + $step + ' / ' + $undo.Err)
+            Assert-Untouched $target $before ('Yarım geri alma ' + $step)
+            Assert-True (Test-Path -LiteralPath $emptyDirectory -PathType Container) ('Yarım geri alma ' + $step + ': boş klasör geri gelmemiş.')
+            $result = Invoke-Guncelle $target -Apply -Script $migratePath
+            Assert-True ($result.Code -eq 0) ('Yeniden geçiş: ' + $result.Err)
+        }
+    }
+
+    Invoke-Scenario 'G6 Geçiş: başka programın açık tuttuğu dosya yarım geçiş bırakmaz' {
+        $target = New-FilledOldProject 'g6' '0.4.3'
+        $before = Get-ContentMap $target
+        foreach ($name in @('docs\kurallar\WINDOWS.md', 'AGENTS.md', '.ai-sablon\kurulum.json')) {
+            $lock = New-Object IO.FileStream((Join-Path $target $name), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            try { $result = Invoke-Guncelle $target -Apply -Script $migratePath } finally { $lock.Dispose() }
+            Assert-True ($result.Code -eq 1) ($name + ' kilitliyken geçiş durmadı: ' + $result.Out)
+            Assert-Untouched $target $before ($name + ' kilitliyken')
+            Assert-True ($result.Err -match 'proje eski hâline döndürüldü' -and $result.Err -notmatch 'Ön kontrol') ($name + ' kilitliyken ileti: ' + $result.Err)
+        }
+
+        # Geri alma ortasında kilit: dosyaların bir kısmı dönmüştür ve ileti bunu söyler; kilit kalkınca aynı komut bitirir.
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Kilitlerden sonra geçiş: ' + $result.Err)
+        $lock = New-Object IO.FileStream((Join-Path $target 'kontrol.json'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        try { $cut = Invoke-Undo $target -Apply } finally { $lock.Dispose() }
+        Assert-True ($cut.Code -eq 1 -and $cut.Err -match 'Geri alma bitmedi; 36 işlemden [1-9]\d* tanesi geri alındı' -and $cut.Err -notmatch 'hiçbir dosya değiştirilmedi') ('Kilitliyken geri alma: ' + $cut.Code + ' / ' + $cut.Err)
+        $undo = Invoke-Undo $target -Apply
+        Assert-True ($undo.Code -eq 0) ('Kilit kalkınca geri alma: ' + $undo.Err)
+        Assert-Untouched $target $before 'Kilit kalkınca geri alma'
+    }
+
+    Invoke-Scenario 'G7 Geçiş geri alınır; sonradan değişen dosyanın üzerine yazılmaz' {
+        $target = New-FilledOldProject 'g7' '0.5.0' -Crlf
+        $none = Invoke-Undo $target
+        Assert-True ($none.Code -eq 1 -and $none.Err -match 'Geri alınacak geçiş yok') ('Geçiş yokken: ' + $none.Err)
+        $before = Get-ContentMap $target
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Geçiş: ' + $result.Err)
+        $after = Get-ContentMap $target
+        $dry = Invoke-Undo $target
+        Assert-True ($dry.Code -eq 0 -and $dry.Out -match 'Kuru çalıştırma') ('Kuru geri alma: ' + $dry.Err)
+        Assert-Untouched $target $after 'Kuru geri alma'
+        foreach ($name in @('docs\DURUM.md', 'docs\arsiv\eski-duzen\kurallar\GIT.md', 'kontrol.json')) {
+            $path = Join-Path $target $name
+            $original = [IO.File]::ReadAllBytes($path)
+            Edit-ProjectFile $target $name { param($old) $old + "`nsonradan`n" }
+            $changed = Get-ContentMap $target
+            $refused = Invoke-Undo $target -Apply
+            Assert-True ($refused.Code -eq 1 -and $refused.Err -match [regex]::Escape($name.Replace('\', '/'))) ($name + ' değişmişken geri alma durmadı: ' + $refused.Err)
+            Assert-Untouched $target $changed ($name + ' değişmişken')
+            [IO.File]::WriteAllBytes($path, $original)
+        }
+        $undo = Invoke-Undo $target -Apply
+        Assert-True ($undo.Code -eq 0) ('Geri alma: ' + $undo.Err)
+        Assert-Untouched $target $before 'Geri alma'
+        $twice = Invoke-Undo $target -Apply
+        Assert-True ($twice.Code -eq 1 -and $twice.Err -match 'Geri alınacak geçiş yok') ('İkinci geri alma: ' + $twice.Err)
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Geri aldıktan sonra geçiş: ' + $result.Err)
+    }
+
+    Invoke-Scenario 'G8 Geçiş: okunamayan karar dizini dönüştürülmez, dosya yerinde kalır' {
+        foreach ($broken in @('| K-200 | Eksik sütun |', '| K-001 | Aynı numara | Proje geneli | Geçerli | bu dosya |', '| ? | Numarasız | Proje geneli | Geçerli | bu dosya |', "`n``````text`nortada kapanmayan blok", 'sonda kapanmayan blok', "`n| Numara | Karar | Durum |`n|---|---|---|`n| K-300 | Başka biçimde yazılmış | Geçerli |")) {
+            $target = New-FilledOldProject ('g8-' + [Guid]::NewGuid().ToString('N').Substring(0, 6)) '0.4.3'
+            Edit-ProjectFile $target 'docs\KARARLAR.md' {
+                param($old)
+                if ($broken -eq 'sonda kapanmayan blok') { return $old + "`n``````text`nörnek`n" }
+                [regex]::Replace($old, '(?m)^\| K-120 .*$', { param($m) $m.Value + "`n" + $broken })
+            }
+            Save-Project $target
+            $before = Get-ContentMap $target
+            $result = Invoke-Guncelle $target -Apply -Script $migratePath
+            Assert-True ($result.Code -eq 0 -and $result.Out -match 'docs/KARARLAR\.md \(dönüştürülemedi') ($broken + ': ' + $result.Out + $result.Err)
+            Assert-True ((Get-ContentMap $target)['docs/KARARLAR.md'] -eq $before['docs/KARARLAR.md']) ($broken + ': dosya değişmiş.')
+            Assert-True ([IO.File]::ReadAllText((Join-Path $target 'docs\isler\0-yeni-duzene-gecis.md'), $utf8NoBom).Contains('eski biçimde kaldı')) ($broken + ': geçiş işinde yok.')
+        }
+    }
+
+    foreach ($oldVersion in @('0.4.3', '0.5.0')) {
+        Invoke-Scenario ('G11 Geçiş: v' + $oldVersion + ' aşaması kendi arsivle.ps1 betiğiyle kapatılınca geçiş açılır') {
+            $target = New-OldProject ('g11-' + $oldVersion) $oldVersion
+            Edit-ProjectFile $target 'docs\aktif-asama\PLAN.md' { param($old) $old.Replace('|---|---|---|---|---|---|---|', "|---|---|---|---|---|---|---|`n| 1.1 | Kurulum | Eğer dosya yoksa hata verir | Test | Yok: belge | [tasarım](TASARIM.md) | Doğrulandı |") }
+            Edit-ProjectFile $target 'docs\aktif-asama\KARARLAR.md' { param($old) $old + "`n## K-001 — 2026-12-01 — Dosya biçimi`n- Karar: JSON`n- Gerekçe: belirtilmedi`n- Etki: src`n" }
+            Edit-ProjectFile $target 'docs\KARARLAR.md' {
+                param($old)
+                $extra = ''
+                if ($oldVersion -eq '0.5.0') { $extra = ' biçim |' }
+                [regex]::Replace($old, '(?m)^(\| No \| Başlık \|.*\n\|[-|]+\|)$', { param($m) $m.Value + "`n| K-001 | Dosya biçimi | Aşama 1 | Geçerli | aşama |" + $extra })
+            }
+            Edit-ProjectFile $target 'docs\aktif-asama\GUNLUK.md' { param($old) $old + "`n## 2026-12-02 09:00 — 1.1 kurulum`n- Doğrulama: python -m unittest, 3 test geçti`n`n## 2026-12-02 10:00 — Aşama 1 kapanış kontrolü`n- Testler: geçti`n" }
+            Edit-ProjectFile $target 'docs\aktif-asama\OZET.md' { "# Aşama 1`n`nKurulum bitti.`n" }
+            Save-Project $target
+            $open = Invoke-Guncelle $target -Script $migratePath
+            Assert-True ($open.Code -eq 1 -and $open.Err -match 'Aşama açık') ('Kapatılmadan geçiş açıldı: ' + $open.Err)
+            $close = Invoke-ChildScript (Join-Path $target 'docs\kurallar\betikler\arsivle.ps1') @('-AsamaNo', '1', '-KisaAd', 'temel', '-Uygula')
+            Assert-True ($close.Code -eq 0) ('Eski kapanış betiği: ' + $close.Out + $close.Err)
+            Edit-ProjectFile $target 'docs\aktif-asama\GUNLUK.md' { param($old) $old + "`n## 2026-12-02 11:00 — Aşama 1 kapanış sonucu`n- Bağlantı taraması: 0`n" }
+            Save-Project $target
+            $result = Invoke-Guncelle $target -Apply -Script $migratePath
+            Assert-True ($result.Code -eq 0) ('Kapanıştan sonra geçiş: ' + $result.Out + $result.Err)
+            $text = [IO.File]::ReadAllText((Join-Path $target 'docs\KARARLAR.md'), $utf8NoBom)
+            Assert-True ($text -match '(?m)^\| K-001 \|.*\| Dosya biçimi \| \[arşiv\]\(arsiv/01-temel/KARARLAR\.md\) \| Geçerli \|\r?$') ('Aşama kararının yeri: ' + $text)
+            Assert-True (Test-Path -LiteralPath (Join-Path $target 'docs\arsiv\01-temel\OZET.md')) 'Kapanmış aşama arşivi kayıp.'
+        }
+    }
+
+    Invoke-Scenario 'G10 Geçiş: Git dışındaki proje, alt klasördeki proje ve satırsız karar dosyası' {
+        $target = New-FilledOldProject 'g10-gitsiz' '0.4.3'
+        Get-ChildItem -LiteralPath (Join-Path $target '.git') -Recurse -File -Force | ForEach-Object { $_.Attributes = 'Normal' }
+        Remove-Item -LiteralPath (Join-Path $target '.git') -Recurse -Force
+        $before = Get-ContentMap $target
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0 -and $result.Out -match 'UYARI: Proje Git deposu değil') ('Git olmadan: ' + $result.Out + $result.Err)
+        $undo = Invoke-Undo $target -Apply
+        Assert-True ($undo.Code -eq 0) ('Git olmadan geri alma: ' + $undo.Err)
+        Assert-Untouched $target $before 'Git olmadan geri alma'
+
+        # Deponun alt klasöründeki proje: yalnız kendi altındaki değişiklik engeldir, yollar projeye göredir.
+        $repository = Join-Path $runRoot 'g10-depo'
+        New-Item -ItemType Directory -Force -Path $repository | Out-Null
+        [IO.Directory]::Move($target, (Join-Path $repository 'proje'))
+        $target = Join-Path $repository 'proje'
+        Write-TextNoBom (Join-Path $repository 'baska.txt') "bir`n"
+        Edit-ProjectFile $target 'docs\KARARLAR.md' { param($old) [regex]::Replace([regex]::Replace($old, '(?s)\n## Sözlük.*$', "`n"), '(?m)^\| (K-\d+|ağ) .*\n', '').Replace('Henüz karar yok.', 'Barındırma konuşuldu, karar çıkmadı.') }
+        Edit-ProjectFile $target 'docs\YOL_HARITASI.md' { param($old) $old.Replace('| Bekliyor |', '| Devam ediyor |') }
+        Save-Project $repository
+        Write-TextNoBom (Join-Path $repository 'baska.txt') "iki`n"
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Alt klasördeki proje: ' + $result.Out + $result.Err)
+        Assert-True ($result.Out -match 'Eski yolları kullanan 1 dosya.*: \.github/workflows/ci\.yml') ('Alt klasörde CI uyarısı: ' + $result.Out)
+        Assert-True ($result.Out -match 'UYARI: docs/YOL_HARITASI\.md bir aşamayı hâlâ sürüyor') ('Yol haritası uyarısı yok: ' + $result.Out)
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $target 'docs\KARARLAR.md'))) 'Satırsız karar dosyası yerinde kalmış.'
+        $job = [IO.File]::ReadAllText((Join-Path $target 'docs\isler\0-yeni-duzene-gecis.md'), $utf8NoBom)
+        Assert-True ($job.Contains('karar satırı yok ama dosya boş biçimden farklı')) ('Karar dosyasındaki not sessizce arşivlenmiş: ' + $job)
+    }
+
+    Invoke-Scenario 'G12 Geri alma: salt okunur dosyada baştan durur, yarıda kalırsa bunu söyler ve aynı komutla biter' {
+        $target = New-FilledOldProject 'g12' '0.4.3'
+        $before = Get-ContentMap $target
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Geçiş: ' + $result.Err)
+        $after = Get-ContentMap $target
+        $log = @(Get-ChildItem -LiteralPath (Join-Path $target '.ai-sablon\yedek') -Recurse -File -Filter 'gecis.json')[0].FullName
+
+        # Salt okunur üç dosya (silinecek, üzerine yazılacak, günlük) ve dolmuş iki eski yer: kuru çalıştırma da -Uygula da
+        # hepsini bir seferde söyler ve hiçbir dosyaya dokunmaz.
+        $stagePath = Join-Path $target 'docs\aktif-asama'
+        Write-TextNoBom $stagePath 'klasör değil'
+        $guidePath = Join-Path $target 'docs\kurallar\GIT.md'
+        New-Item -ItemType Directory -Path $guidePath | Out-Null
+        $paths = @((Join-Path $target 'kontrol.json'), (Join-Path $target 'AGENTS.md'), $log)
+        foreach ($path in $paths) { [IO.File]::SetAttributes($path, [IO.FileAttributes]::ReadOnly) }
+        try {
+            $blockedState = Get-ContentMap $target
+            foreach ($apply in @($false, $true)) {
+                $refused = Invoke-Undo $target -Apply:$apply
+                Assert-True ($refused.Code -eq 1) ('Engeller varken geri alma / uygula ' + $apply + ': ' + $refused.Out)
+                foreach ($block in @('Salt okunur dosya: kontrol\.json', 'Salt okunur dosya: AGENTS\.md', 'Salt okunur dosya: .*gecis\.json', 'Klasör yerine dosya var: docs/aktif-asama', 'eski yerinde klasör var: docs/kurallar/GIT\.md')) {
+                    Assert-True ($refused.Err -match $block) ($block + ' / uygula ' + $apply + ': ' + $refused.Err)
+                }
+                Assert-Untouched $target $blockedState 'Engeller varken geri alma'
+            }
+        } finally { foreach ($path in $paths) { [IO.File]::SetAttributes($path, [IO.FileAttributes]::Normal) } }
+        Remove-Item -LiteralPath $stagePath
+        Remove-Item -LiteralPath $guidePath
+        Assert-Untouched $target $after 'Engeller kalkınca'
+        Assert-True ([IO.File]::ReadAllText($log, $utf8NoBom) -match '"durum":\s*"tamam"') 'Reddedilen geri alma, günlükte yarım geçiş bırakmış.'
+
+        $broken = New-BrokenPackage 'g12-hata' 'if ($operation.Kind -eq ''yaz'') { [IO.File]::Delete($path)' 'hata' 8
+        $cut = Invoke-Undo $target -Apply -Script $broken
+        Assert-True ($cut.Code -eq 1 -and $cut.Err -match 'Geri alma bitmedi; 36 işlemden 8 tanesi geri alındı: deneme hatası' -and $cut.Err.Contains('-GeriAl -Uygula')) ('Yarım geri alma iletisi: ' + $cut.Code + ' / ' + $cut.Err)
+        Assert-True ($cut.Err -notmatch 'hiçbir dosya değiştirilmedi') ('Dosyalar değişmişken değişmedi denmiş: ' + $cut.Err)
+        $undo = Invoke-Undo $target -Apply
+        Assert-True ($undo.Code -eq 0) ('Yarım geri alma bitmedi: ' + $undo.Err)
+        Assert-Untouched $target $before 'Yarım geri almadan sonra'
+
+        # Geçiş de onun geri alması da hata verirse proje "eski hâlinde" veya "değişmedi" denmez.
+        $broken = New-BrokenPackage 'g12-cift-hata' 'if ($operation.Kind -eq ''yaz'') { [IO.File]::Delete($path)' 'hata' 3
+        $source = Join-Path (Split-Path -Parent $broken) 'gecis.ps1'
+        $code = [IO.File]::ReadAllText($source, $utf8NoBom)
+        Assert-True ($code.Contains('Save-MigrationLog $BackupDirectory ''tamam''')) 'Geçişin son adımı bulunamadı; gecis.ps1 değiştiyse bu test de değişmeli.'
+        [IO.File]::WriteAllText($source, $code.Replace('Save-MigrationLog $BackupDirectory ''tamam''', 'throw ''ilk hata''; Save-MigrationLog $BackupDirectory ''tamam'''), (New-Object Text.UTF8Encoding($true)))
+        $stuck = Invoke-Guncelle $target -Apply -Script $broken
+        Assert-True ($stuck.Code -eq 1 -and $stuck.Err -match 'geri alma bitmedi \(3 işlem geri alındı\): ilk hata' -and $stuck.Err.Contains('-GeriAl -Uygula') -and $stuck.Err -notmatch 'hiçbir dosya değiştirilmedi|eski hâline döndürüldü') ('Yarım kalan geçişin iletisi: ' + $stuck.Err)
+        $undo = Invoke-Undo $target -Apply
+        Assert-True ($undo.Code -eq 0) ('Yarım kalan geçiş geri alınamadı: ' + $undo.Err)
+        Assert-Untouched $target $before 'Yarım kalan geçişten sonra'
+    }
+
+    Invoke-Scenario 'G13 Geçiş: yeni karar dosyasındaki bağlantılar, nasıl yazılmış olursa olsun var olan yere gider' {
+        $target = New-FilledOldProject 'g13' '0.5.0'
+        $places = [ordered]@{
+            'K-060' = @('[bu dosya](#K-060--2026-11-01)', '[bu dosya](arsiv/eski-duzen/KARARLAR.md#K-060--2026-11-01)')
+            'K-061' = @('[bu dosya](KARARLAR.md#K-061--2026-11-01)', '[bu dosya](arsiv/eski-duzen/KARARLAR.md#K-061--2026-11-01)')
+            'K-062' = @('[bu dosya](./KARARLAR.md#k-062--2026-11-01)', '[bu dosya](arsiv/eski-duzen/KARARLAR.md#k-062--2026-11-01)')
+            'K-063' = @('`örnek` [bu dosya](KARARLAR.md)', '`örnek` [bu dosya](arsiv/eski-duzen/KARARLAR.md)')
+            'K-064' = @('[aşama](./aktif-asama/KARARLAR.md)', '[tam metin](arsiv/eski-duzen/KARARLAR.md)')
+            'K-065' = @('[aşama](docs/Aktif-Asama/KARARLAR.md#k-065)', '[tam metin](arsiv/eski-duzen/KARARLAR.md)')
+            'K-066' = @('[rehber](kurallar/GIT.md)', '[rehber](arsiv/eski-duzen/kurallar/GIT.md)')
+        }
+        $section = @(
+            @('[a](#K-050--2026-11-01)', '[a](arsiv/eski-duzen/KARARLAR.md#K-050--2026-11-01)'),
+            @('[b](KARARLAR.md#K-051--2026-11-01)', '[b](arsiv/eski-duzen/KARARLAR.md#K-051--2026-11-01)'),
+            @('[c](./KARARLAR.md#k-052--2026-11-01)', '[c](arsiv/eski-duzen/KARARLAR.md#k-052--2026-11-01)'),
+            @('[d](#karar-dizini)', '[d](arsiv/eski-duzen/KARARLAR.md#karar-dizini)'),
+            @('[e](./kurallar/INCELEME.md#katmanlar)', '[e](arsiv/eski-duzen/kurallar/INCELEME.md#katmanlar)'),
+            @('[f](#sözlük)', '[f](#sözlük)'),
+            @('[g](https://example.invalid/KARARLAR.md#k-001)', '[g](https://example.invalid/KARARLAR.md#k-001)'),
+            @('`[h](#k-001)`', '`[h](#k-001)`')
+        )
+        Edit-ProjectFile $target 'docs\KARARLAR.md' {
+            param($old)
+            foreach ($number in $places.Keys) { $old = [regex]::Replace($old, ('(?m)^(\| ' + $number + ' \|.*\| Geçerli \|) bu dosya \|'), ('$1 ' + $places[$number][0] + ' |')) }
+            $old.Replace('Kullanıcının kendi açtığı bölüm.', (@($section | ForEach-Object { '- ' + $_[0] }) -join "`n") + "`n`n``````text`n[ı](#k-001)`n``````")
+        }
+        Edit-ProjectFile $target 'docs\kurallar\proje-tarih.md' { "# Tarih kuralı`n`nNedeni: [K-050](../KARARLAR.md#k-050--2026-11-01).`n" }
+        Save-Project $target
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Geçiş: ' + $result.Out + $result.Err)
+        $text = [IO.File]::ReadAllText((Join-Path $target 'docs\KARARLAR.md'), $utf8NoBom)
+        foreach ($number in $places.Keys) {
+            $row = @($text.Split("`n") | Where-Object { $_.StartsWith('| ' + $number + ' |') })[0]
+            Assert-True ($row.Contains('| ' + $places[$number][1] + ' |')) ($number + ' bağlantısı: ' + $row)
+        }
+        foreach ($pair in $section) { Assert-True ($text.Contains('- ' + $pair[1] + "`n")) ('Bölümdeki bağlantı: ' + $pair[0]) }
+        Assert-True ($text.Contains("``````text`n[ı](#k-001)`n``````")) 'Kod bloğundaki örnek değişmiş.'
+        Assert-LinkedFilesExist $target ($text.Replace('[f](#sözlük)', '').Replace('[ı](#k-001)', ''))
+        Assert-True ($result.Out -match 'Eski yolları kullanan 2 dosya.*docs/kurallar/proje-tarih\.md') ('Eski karar başlığına bağlanan dosya söylenmemiş: ' + $result.Out)
+    }
+
+    Invoke-Scenario 'G14 Geçiş: eski düzenin boş klasörleri de kalkar, geri alınca yerine gelir' {
+        $target = New-FilledOldProject 'g14' '0.4.3'
+        $directories = @('docs\aktif-asama\arastirma\boş klasör', 'docs\aktif-asama\iç\içe', 'docs\kurallar\bos' | ForEach-Object { Join-Path $target $_ })
+        foreach ($directory in $directories) { New-Item -ItemType Directory -Force -Path $directory | Out-Null }
+        $before = Get-ContentMap $target
+        $dry = Invoke-Guncelle $target -Script $migratePath
+        Assert-True ($dry.Code -eq 0 -and $dry.Out -match 'Silinecek boş klasörler \(3\)' -and $dry.Out -match 'docs/aktif-asama/iç/içe') ('Kuru çalıştırma boş klasörleri söylemedi: ' + $dry.Out + $dry.Err)
+        Assert-True (@($directories | Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) 'Kuru çalıştırma klasör silmiş.'
+        # Salt okunur klasör silinemez; geçişin ortasında değil, baştan söylenir.
+        $attributes = [IO.File]::GetAttributes($directories[1])
+        [IO.File]::SetAttributes($directories[1], ($attributes -bor [IO.FileAttributes]::ReadOnly))
+        try { $blocked = Invoke-Guncelle $target -Script $migratePath } finally { [IO.File]::SetAttributes($directories[1], $attributes) }
+        Assert-True ($blocked.Code -eq 1 -and $blocked.Err -match 'Salt okunur klasör: docs/aktif-asama/iç/içe') ('Salt okunur boş klasör söylenmedi: ' + $blocked.Code + ' / ' + $blocked.Err)
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Geçiş: ' + $result.Out + $result.Err)
+        foreach ($path in @('docs\aktif-asama', 'docs\kurallar\bos')) { Assert-True (-not (Test-Path -LiteralPath (Join-Path $target $path))) ('Boş klasör kalmış: ' + $path) }
+        Assert-True (Test-Path -LiteralPath (Join-Path $target 'docs\kurallar\proje-tarih.md')) 'Kullanıcının kural dosyası yerinde değil.'
+        $undo = Invoke-Undo $target -Apply
+        Assert-True ($undo.Code -eq 0) ('Geri alma: ' + $undo.Err)
+        Assert-Untouched $target $before 'Geri alma'
+        Assert-True (@($directories | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Container) }).Count -eq 0) 'Geri alınca boş klasörler yerine gelmemiş.'
+
+        # İçinde hiç dosya kalmamış aşama klasörü
+        Remove-Item -LiteralPath (Join-Path $target 'docs\aktif-asama') -Recurse -Force
+        Save-Project $target
+        New-Item -ItemType Directory -Path (Join-Path $target 'docs\aktif-asama') | Out-Null
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $target 'docs\aktif-asama'))) ('Tamamen boş aşama klasörü kalmış: ' + $result.Out + $result.Err)
+    }
+
+    Invoke-Scenario 'G9 Geçişten sonra kontrol.py çalışır: komut yazılınca yeşile döner' {
+        $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -eq $python) { Skip-OnlyLocally 'python komutu yok.' }
+        $target = New-FilledOldProject 'g9' '0.4.3'
+        $result = Invoke-Guncelle $target -Apply -Script $migratePath
+        Assert-True ($result.Code -eq 0) ('Geçiş: ' + $result.Err)
+        $script = Join-Path $target 'docs\rehber\kontrol.py'
+        $check = { Invoke-Child $python.Source @('-X', 'utf8', $script, '--kok', $target) }
+        $empty = & $check
+        Assert-True ($empty.Code -eq 2) ('Komut yokken 2 vermedi: ' + $empty.Code + ' / ' + $empty.Out)
+        Edit-ProjectFile $target 'kontrol.json' { param($old) $old.Replace('"commands": []', '"commands": [{"name": "testler", "run": "{python} -m unittest discover -s tests"}]') }
+        $long = & $check
+        Assert-True ($long.Code -eq 1 -and $long.Out -match 'SORUN docs/PROJE\.md: \d+ satır, sınır 100') ('Uzun PROJE.md bildirilmedi: ' + $long.Out + $long.Err)
+        Edit-ProjectFile $target 'docs\PROJE.md' { "# Proje bilgisi`n" }
+        $green = & $check
+        Assert-True ($green.Code -eq 0) ('Geçişten sonra yeşil olmuyor: ' + $green.Out + $green.Err)
     }
 
     Invoke-Scenario 'H1 Bilinen hash denetimi: yayımlanan metin aranır, birleşmemiş dalın ara metni aranmaz' {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "version": "0.6.0",
+  "version": "0.7.0",
   "packageStatus": "development",
   "minimumPowerShellVersion": "5.1",
   "copyFiles": [
@@ -51,8 +51,7 @@
     ".ai-sablon/kurulum.json"
   ],
   "pendingFeatures": [
-    "agent-session-validation",
-    "old-layout-migration"
+    "agent-session-validation"
   ],
   "knownAgentsCommonLfSha256": [
     "414edb38d43d2fffca13b91934cdf840cb4529a5ee71187c98b06e4cd9add9e7",

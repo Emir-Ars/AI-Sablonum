@@ -5,6 +5,7 @@ on:
     paths:
       - 'kur.ps1'
       - 'guncelle.ps1'
+      - 'gecis.ps1'
       - 'surum.json'
       - 'genel/**'
       - 'sablon/**'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'kur.ps1'
       - 'guncelle.ps1'
+      - 'gecis.ps1'
       - 'surum.json'
       - 'genel/**'
       - 'sablon/**'
