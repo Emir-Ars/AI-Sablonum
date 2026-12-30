@@ -134,6 +134,8 @@ Bu işin bağımsız incelemesini aynı anda iki inceleyene yaptır. İkisi de y
 - İkinci inceleyen: kodu yazmayan öteki Claude (sen Opus 5.6 isen Fable 5.2, Fable 5.2 isen Opus 5.6); `max` effort ile, bu sohbeti görmeyen, salt okunur bir alt ajan olarak.
 İnceleyenler birbirinin bulgusunu görmesin ve birbiriyle tartışmasın.
 
+Önce projenin kendi notuna bak: `AGENTS.md` "Projeye özel kurallar" bölümünü ve oradan gösterilen inceleme belgesini oku; `docs/` altında (`arsiv` hariç) `agy` kelimesini ara ve çıkan notu altındaki maddelerle birlikte oku. Bulduğun not bu istemle çelişirse proje notu geçerlidir (ör. Gemini'nin çalışacağı klasör, okunması yasak veri, inceleme katmanı). Okuma yasakları iki inceleyen için de geçerlidir.
+
 Kaç tur (iş dosyasındaki `İnceleme` satırına göre):
 - `Yok`: ikisini de çağırma.
 - `Hafif`: bir tur, kod bitip `kontrol` yeşil olunca.
@@ -148,7 +150,7 @@ Her turda:
 2. Proje dışındaki geçici bir klasöre Gemini'nin istemini `istem.md`, şu ayarı da `salt-okunur.json` adıyla yaz:
    {"permissions": {"deny": ["command(*)", "write_file(*)", "execute_url(*)", "mcp(*)"]}}
 3. `istem.md` 30 bin karakteri geçiyorsa (Windows'ta komut en çok yaklaşık 32 bin karakter olabilir) yeni dosyaların içeriğini çıkar, yalnız yollarını yaz; Gemini onları kendisi okur. Hâlâ uzunsa dur, kaç parçaya böleceğini söyle ve bana sor.
-4. İki incelemeyi birlikte başlat ve ikisi de bitene kadar projede dosya değiştirme. Öteki Claude'u alt ajan olarak aç; Gemini'yi proje kökünde Git Bash ile, arka planda bir kez çalıştır (GECICI yerine `C:/...` biçiminde tam yol yaz):
+4. İki incelemeyi birlikte başlat ve ikisi de bitene kadar projede dosya değiştirme. Öteki Claude'u alt ajan olarak aç; Gemini'yi proje kökünde (proje notu başka klasör istiyorsa orada) Git Bash ile, arka planda bir kez çalıştır (GECICI yerine `C:/...` biçiminde tam yol yaz):
    MSYS_NO_PATHCONV=1 "$HOME/.gemini/bin/agy.exe" --settings "GECICI/salt-okunur.json" --model gemini-4-neon-xhigh --print-timeout 15m -p "$(cat "GECICI/istem.md")" </dev/null > "GECICI/cevap.md"
 5. Bir inceleyenin cevabı boşsa veya yalnız giriş cümlesiyse onun incelemesini yapılmamış say ve nedenini bana söyle. Gemini'yi aynı tur için yeniden çağırmadan önce sor. `Zorunlu` işte iki incelemeden biri eksikken işi bitirmeden önce de sor.
 6. `git status` ve `git diff` çıktısını inceleme öncesiyle karşılaştır; inceleyenlerin dosya değiştirmediğini doğrula. Sonra iki listeyi birleştir ve her bulguyu kodda veya testle sına. Yalnız birinin bulduğunu da sına; "öteki görmedi" diye eleme, "ikisi de söyledi" diye kanıtlanmış sayma. İkisi çelişirse testle karar ver; test çözemezse bana sor. Yalnız kanıtlananı, mümkünse onu yakalayan testle birlikte düzelt.
@@ -157,6 +159,7 @@ Her turda:
 ```
 
 - **Her seferinde yapıştırmak istemezsen:** Yeni düzen projeye özel rehbere izin veriyor. İstemi yapıştırıp bir kez şunu söyle: *"Bu istemi `docs/rehber/proje-inceleme.md` dosyasına yaz. `AGENTS.md` 'Projeye özel kurallar' bölümüne şu satırı ekle: Claude Code'da `Hafif` ve `Zorunlu` işin incelemesi `docs/rehber/proje-inceleme.md` ile yapılır; başka araçta yalnız `docs/rehber/incele.md` geçerlidir."* Ondan sonra `"3.1'i uygula."` yeter. "Claude Code'da" sözünü atlama: `AGENTS.md`'yi Codex ve Antigravity de okur, Neon kendi kodunu kendine inceletmeye kalkabilir. Bedeli: `Hafif` iş Gemini'yi bir kez, `Zorunlu` iş iki kez çağırır; her turda bir de Claude alt ajanı çalışır.
+- **Projede gizli veya kilitli veri varsa:** Hazır ayar Gemini'nin komut çalıştırmasını ve yazmasını kapatır, ama proje klasöründeki dosyaları **okumasını kapatmaz**. Okunmaması gereken klasörleri projenin bir notuna yaz ve notta `agy` kelimesi geçsin; istem notu bu kelimeyle bulur.
 - **Yasak ayarını atlama.** Antigravity'de daha önce verdiğin kalıcı izinler (ör. `git push`) burada da geçerlidir. Ayar yalnız o çağrıda çalışır, kayıtlı izinlerini değiştirmez; yasak izinden üstündür.
 - **İstemi dosyadan okutma, `--mode plan` kullanma.** İlk deneme böyleydi: Neon yasağı görmeden komut denedi, `agy` bütün işi iptal etti ve yine de başarılı (`0`) çıkış kodu verdi. Bu yüzden çıkış koduna değil cevabın içeriğine bak.
 - **Hesap kuralı:** Google, değiştirilmemiş `agy`'nin başka bir ajandan çağrılmasına açıkça izin veriyor. Yasak olan, Antigravity girişini proxy gibi araçlarla başka programa taşımak; bunu yapan araçları kurma.
