@@ -265,7 +265,7 @@ docs/
 |---|---|---|
 | Büyük projenin başı | Araştırma belgelerini `docs/arastirma/` altına koy | "Araştırma belgelerini oku, yalnız yol haritasını hazırla." |
 | Aşamaya başlarken | O aşamanın belgelerini aynı klasöre ekle | "2. aşamayı planla: işlere böl, iş dosyalarını yaz, uygulama yapma." |
-| İşi planla | Ajan iş dosyasını yazar ve durur | "3.1'i planla." |
+| İşi planla | Ajan iş dosyasını yazar ve durur. Aşama planlandıysa iş dosyaları hazırdır; bunu yalnız tek iş eklerken veya plan eskidiğinde kullan | "3.1'i planla." |
 | Yalnız sohbette değerlendir | Ajan önerisini sohbette gösterir | "3.1'i sohbette değerlendir, dosyaya yazma." |
 | Uygulama | Ajan kodu, testi, incelemeyi, kaydı ve çalışma dalına commit ile push'u bitirir; ana dala eklemeden önce sorar | "3.1'i uygula." |
 | Uygulama (aralık) | Aradaki işlerde durmaz | "3.1 ile 3.3 arasını uygula." |
